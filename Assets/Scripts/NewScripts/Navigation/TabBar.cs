@@ -3,15 +3,34 @@ using UnityEngine;
 namespace SaySuomi.Navigation
 {
     /// <summary>
-    /// The tab buttons, their icons and the new-feature dot. Navigator owns which tab is
-    /// current, and this follows TabChanged, so back selecting a tab updates the icons too.
+    /// The tab buttons, their colors and the selected indicator.
+    /// Navigator owns which tab is current, and this follows TabChanged, so back selecting
+    /// a tab updates the icons too.
     ///
     /// To add a tab, add a child button with a TabButton component.
     /// </summary>
     public class TabBar : MonoBehaviour
     {
+        [Header("Colors")]
+        [Tooltip("Icon and label color of the selected tab (drawn on the white indicator).")]
+        [SerializeField]
+        private Color selectedColor = new Color32(0x1A, 0x59, 0xF2, 0xFF);
+
+        [Tooltip("Icon and label color of the other tabs (drawn on the blue bar).")]
+        [SerializeField]
+        private Color unselectedColor = new Color32(0x00, 0x00, 0x00, 0xFF);
+
+        [Header("Selected indicator")]
+        [Tooltip("The white circle behind the selected tab.")]
+        [SerializeField]
+        private RectTransform selectedIndicator;
+
+        [Tooltip("How quickly the indicator slides to a new tab. Higher is faster.")]
+        [SerializeField]
+        private float slideSpeed = 14f;
+
         private TabButton[] tabs;
-        private NewFeatureDot newFeatureDot;
+        private RectTransform indicatorTarget;
 
         // Start rather than Awake: Navigator is created after every Awake in the scene.
         private void Start()
@@ -24,10 +43,20 @@ namespace SaySuomi.Navigation
                 tab.Wire(navigator);
             }
 
-            newFeatureDot = GetComponentInChildren<NewFeatureDot>(true);
-
             navigator.TabChanged += OnTabChanged;
             OnTabChanged(navigator.CurrentTab);
+
+            // The layout group hasn't placed the tabs yet on the first frame, so force it,
+            // then put the indicator straight on the current tab instead of sliding there.
+            Canvas.ForceUpdateCanvases();
+            MoveIndicator(1f);
+        }
+
+        // Runs every frame, so the indicator also follows the tabs when the screen
+        // resizes or rotates.
+        private void LateUpdate()
+        {
+            MoveIndicator(1f - Mathf.Exp(-slideSpeed * Time.unscaledDeltaTime));
         }
 
         private void OnDestroy()
@@ -43,12 +72,25 @@ namespace SaySuomi.Navigation
         {
             foreach (TabButton tab in tabs)
             {
-                tab.ShowSelected(tab.Root == current);
+                bool isSelected = tab.Root == current;
+                tab.ShowSelected(isSelected, selectedColor, unselectedColor);
+                if (isSelected)
+                {
+                    indicatorTarget = tab.IndicatorTarget;
+                }
+            }
+        }
+
+        private void MoveIndicator(float t)
+        {
+            if (selectedIndicator == null || indicatorTarget == null)
+            {
+                return;
             }
 
-            // After the screen is up: it records itself as seen in its own OnEnable,which has
-            // already run, so the dot goes in the same frame it was earned.
-            newFeatureDot?.Refresh();
+            Vector3 position = selectedIndicator.position;
+            position.x = Mathf.Lerp(position.x, indicatorTarget.position.x, t);
+            selectedIndicator.position = position;
         }
     }
 }

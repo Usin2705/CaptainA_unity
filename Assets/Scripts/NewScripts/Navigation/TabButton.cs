@@ -1,25 +1,30 @@
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace SaySuomi.Navigation
 {
-    /// <summary>One tab: the screen it opens and its icons. TabBar finds these by class.</summary>
-    [RequireComponent(typeof(Button), typeof(Image))]
+    /// <summary>One tab: the screen it opens, its icon and label. TabBar finds these by class
+    /// and tells them which colors to use.</summary>
+    [RequireComponent(typeof(Button))]
     public sealed class TabButton : MonoBehaviour
     {
         [Tooltip("The screen this tab opens.")]
         [SerializeField]
         private AppScreen root;
 
-        [Tooltip("Shown while this tab is selected.")]
+        [Tooltip("The icon. Use a white sprite so it can be tinted.")]
         [SerializeField]
-        private Sprite activeIcon;
+        private Image icon;
 
-        [Tooltip("Shown while another tab is selected.")]
+        [Tooltip("The text under the icon, tinted the same as the icon.")]
         [SerializeField]
-        private Sprite inactiveIcon;
+        private TMP_Text label;
 
         public AppScreen Root => root;
+
+        /// <summary>Where the selected indicator should sit.</summary>
+        public RectTransform IndicatorTarget => icon.rectTransform;
 
         internal void Wire(Navigator navigator)
         {
@@ -27,9 +32,11 @@ namespace SaySuomi.Navigation
             ButtonWiring.Replace(GetComponent<Button>(), () => navigator.SelectTab(root));
         }
 
-        internal void ShowSelected(bool isSelected)
+        internal void ShowSelected(bool isSelected, Color selectedColor, Color unselectedColor)
         {
-            GetComponent<Image>().sprite = isSelected ? activeIcon : inactiveIcon;
+            Color color = isSelected ? selectedColor : unselectedColor;
+            icon.color = color;
+            label.color = color;
         }
     }
 }
