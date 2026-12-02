@@ -2,8 +2,5 @@ using SaySuomi.Navigation;
 
 namespace SaySuomi.Screens
 {
-    public class ProfileScreen : AppScreen
-    {
-        
-    }
+    public class ProfileScreen : AppScreen { }
 }
