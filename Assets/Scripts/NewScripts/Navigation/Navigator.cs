@@ -51,7 +51,7 @@ namespace SaySuomi.Navigation
                 screens[screen.GetType()] = screen;
             }
 
-            home = Get<FreestyleScreen>();
+            home = Get<HomeScreen>();
 
             BindAllScreens();
             AddBackButtons();
