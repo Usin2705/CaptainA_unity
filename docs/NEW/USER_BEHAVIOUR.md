@@ -99,10 +99,10 @@ To add an event: copy the closest struct in `UserEventModels.cs`, change `Name`,
 
 Not done yet. Where the calls belong:
 
-- **Start:** `AdvancedScreen.ProceedToASA` → `StartSession()`. Also after onboarding
-  succeeds in `AdvancedScreen.GetUserInput`: a first-time learner has no guid at the tap.
+- **Start:** `AdvancedPracticeScreen.ProceedToASA` → `StartSession()`. Also after onboarding
+  succeeds in `AdvancedPracticeScreen.GetUserInput`: a first-time learner has no guid at the tap.
 - **End:** leaving the assessment → `EndSession()`: a `HandleBack` override on
-  `ASATaskListScreen`, and `Navigator.TabChanged` (another tab). Not `AdvancedScreen.OnDisable`: that screen is also
+  `ASATaskListScreen`, and `Navigator.TabChanged` (another tab). Not `AdvancedPracticeScreen.OnDisable`: that screen is also
   disabled while the task list covers it. Closing the app is automatic.
   `NetworkManager.ClearLocalASAData` → `Forget()`.
 - **Task list / profile:** open in `OnEnable`, close in `OnDisable`. The task list is now
@@ -118,7 +118,7 @@ Not done yet. Where the calls belong:
   `asrResultASA` in the results screen. It can sit alongside `ModalScreen.Attach`.
 - **Scroll:** `ScrollDepthReporter` on the results and profile scroll views.
 - **Timeout:** subscribe to `UserEvents.SessionTimedOut`, for example in
-  `AdvancedScreen.Awake`, because `OnEnable` would stop listening while it is covered. The
+  `AdvancedPracticeScreen.Awake`, because `OnEnable` would stop listening while it is covered. The
   handler calls `Navigator.PopTo<ASATaskListScreen>()`, which closes everything above the
   task list, including popups. `ASATaskScreen.OnDisable` cancels a recording in progress.
 

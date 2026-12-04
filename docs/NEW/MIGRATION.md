@@ -112,9 +112,9 @@ object, `TESTING_SCENE` kept its own layout and only the intended change was car
 
 - Persian (`4cf439b`): texts use `RtlAwareText`, and the language list includes Persian.
 - Larger hit areas on the smaller buttons (`f9ef5d3`), and the white Advanced background (`496ffff`).
-- The `LanguageDropdown` prefab (`06c2edb`) on `AdvancedScreen`, `ASATaskListScreen` and
+- The `LanguageDropdown` prefab (`06c2edb`) on `AdvancedPracticeScreen`, `ASATaskListScreen` and
   `ASATaskScreen`. It replaces the copied dropdown, and its own `LanguageDropdown` component now
-  does what `AdvancedScreen` did.
+  does what `AdvancedPracticeScreen` did.
 - Stop replay (`88231db`): `ReplayBar` became `StopReplayButton`, and `ASATaskScreen.replayBarGO`
   became `stopReplayButtonGO`.
 - The info popup screenshots (`ab85843`), the wider answer boxes in the background form
@@ -163,7 +163,7 @@ what the real one sends:
 | ----------------------------- | ------------------------- | -------- |
 | `MainPanel`                   | `FreestyleScreen`         | Tab root |
 | `CardDeckPanel`               | `FlashcardsScreen`        | Tab root |
-| `AdvancePanel`                | `AdvancedScreen`          | Tab root |
+| `AdvancePanel`                | `AdvancedPracticeScreen`  | Tab root |
 | `ProfilePanel`                | `ProgressScreen`          | Tab root |
 | `SuperMemoPanel`              | `FlashcardSessionScreen`  | Screen   |
 | `NumberGamePanel`             | `NumberGameScreen`        | Screen   |
@@ -196,7 +196,7 @@ over that work. The new supporting classes are:
 | -------------------- | ---------------------------------------------------------------------- |
 | `ServerError`        | Status code and server wording from a failed request                   |
 | `ServerNotices`      | Localized request text, defined in code from the same table entries    |
-| `BackgroundFormData` | Moved out of `AdvancedScreen` so `NetworkManager` needs no screen type |
+| `BackgroundFormData` | Moved out of `AdvancedPracticeScreen` so `NetworkManager` needs no screen type |
 
 See [Network responses](NAVIGATION.md#network-responses).
 

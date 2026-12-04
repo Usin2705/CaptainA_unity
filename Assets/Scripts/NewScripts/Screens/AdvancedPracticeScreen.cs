@@ -10,7 +10,7 @@ using UnityEngine.UI;
 
 namespace SaySuomi.Screens
 {
-    public class AdvancedScreen : AppScreen
+    public class AdvancedPracticeScreen : AppScreen
     {
         [Header("Advanced Home")]
         [SerializeField]

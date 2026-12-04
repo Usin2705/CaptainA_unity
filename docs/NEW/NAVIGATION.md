@@ -233,7 +233,7 @@ then updates its own UI and decides where to go.
 | `ServerPost_ASA`        | `bool`                   | `lastServerError`            | `ASATaskScreen`                        |
 | `ServerPost_profile`    | Response JSON, or `null` | `lastServerError`            | `ASATaskListScreen`                    |
 | `ServerPost_setLevel`   | `bool`                   | `lastServerError`            | `ASAProfileScreen`                     |
-| `ServerPost_guid`       | `bool`                   | `lastError`, `lastErrorType` | `AdvancedScreen`                       |
+| `ServerPost_guid`       | `bool`                   | `lastError`, `lastErrorType` | `AdvancedPracticeScreen`               |
 | `ServerPost_deleteUser` | `bool`                   | `DataConfirmedDeleted`       | `ASAProfileScreen`                     |
 | `ServerPost_feedback`   | `bool`, optional         | `lastError`                  | Task list, profile, `FeedbackAutoSend` |
 

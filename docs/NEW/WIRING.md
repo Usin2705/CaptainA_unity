@@ -69,7 +69,7 @@ Sibling order sets draw order, so this order keeps tabs below overlays and modal
 
 ```text
 Canvas
-├── Tabs       FreestyleScreen, FlashcardsScreen, AdvancedScreen, ProgressScreen
+├── Tabs       FreestyleScreen, FlashcardsScreen, AdvancedPracticeScreen, ProgressScreen
 ├── Screens    FlashcardSessionScreen, NumberGameScreen, ASATaskListScreen, ASATaskScreen,
 │              ASAResultsScreen, ASAProfileScreen
 ├── TabBar     Freestyle, Flashcard, Advanced (holds NewFeatureBadgeGO), Progress
