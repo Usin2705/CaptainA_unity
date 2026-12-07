@@ -8,7 +8,7 @@ How navigation is animated. The animations use coroutines, with no extra package
 | ------------------------ | ----------------------------------------------------------------- | -------- |
 | Push a screen            | New screen slides in from the right while the old one slides left | 250 ms   |
 | Back from a screen       | The reverse                                                       | 250 ms   |
-| Change tab               | Crossfade                                                         | 150 ms   |
+| Change tab               | Like a push to a tab further right, or like back otherwise        | 250 ms   |
 | Open or close an overlay | Slides up from the bottom, or back down                           | 250 ms   |
 | Open or close a modal    | Modal fades and scales from 95%, and the dim fades                | 200 ms   |
 | App launch or quit       | None                                                              | –        |
@@ -46,8 +46,9 @@ flowchart TD
   itself, because the dim beneath it already covers everything else.
 - **Interruptions:** any new navigation first snaps the running transition to its end
   state, then proceeds. This covers rapid taps, back presses and network callbacks.
-- **Multi-layer pops:** `PopTo`, `PopToRoot` and `SelectTab` animate only the top entry
-  and the destination, and hide everything between them instantly.
+- **Multi-layer pops:** `PopTo` and `PopToRoot` animate only the top entry and the
+  destination, and `SelectTab` only the screen showing above the tab bar and the new tab.
+  Everything between them hides instantly.
 - **Heavy screens:** the animation starts one frame after activation, so a screen that
   builds rows in `OnEnable` does not skip the start of the animation.
 - **End state:** position, scale and alpha are always restored when a transition finishes.

@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace SaySuomi.Navigation
@@ -43,6 +44,7 @@ namespace SaySuomi.Navigation
                 tab.Wire(navigator);
             }
 
+            navigator.SetTabOrder(Array.ConvertAll(tabs, tab => tab.Root));
             navigator.TabChanged += OnTabChanged;
             OnTabChanged(navigator.CurrentTab);
 

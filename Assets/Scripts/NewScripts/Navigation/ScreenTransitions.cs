@@ -8,7 +8,6 @@ namespace SaySuomi.Navigation
     internal static class ScreenTransitions
     {
         public const float ScreenSeconds = 0.25f;
-        public const float TabSeconds = 0.15f;
         public const float ModalSeconds = 0.2f;
 
         private const float ModalStartScale = 0.95f;
@@ -36,15 +35,6 @@ namespace SaySuomi.Navigation
                 float hidden = opening ? 1f - t : t;
                 screen.Rect.anchoredPosition =
                     screen.HomePosition - new Vector2(0f, height * hidden);
-            };
-        }
-
-        public static Action<float> Crossfade(AppScreen from, AppScreen to)
-        {
-            return t =>
-            {
-                to.Group.alpha = t;
-                from.Group.alpha = 1f - t;
             };
         }
 

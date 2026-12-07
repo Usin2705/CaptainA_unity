@@ -16,8 +16,9 @@ namespace SaySuomi.Navigation
     {
         private static Navigator instance;
 
-        private readonly Dictionary<Type, AppScreen> screens = new Dictionary<Type, AppScreen>();
-        private readonly List<AppScreen> stack = new List<AppScreen>();
+        private readonly Dictionary<Type, AppScreen> screens = new();
+        private readonly List<AppScreen> stack = new();
+        private readonly List<AppScreen> tabOrder = new();
 
         private TransitionRunner transition;
         private ModalHost modalHost;
@@ -253,34 +254,44 @@ namespace SaySuomi.Navigation
         {
             FinishTransition();
 
-            // Cleared first, as the new tab may open a popup of its own in OnEnable.
-            ClearStack();
+            // What shows now slides out. Anything above it covers the tab bar, so it is only
+            // there when code selects a tab, and it closes instantly.
+            int floor = FloorIndex();
+            AppScreen outgoing = floor >= 0 ? stack[floor] : CurrentTab;
 
-            AppScreen previous = CurrentTab;
-            if (previous == tabRoot)
+            // Equal on a return to the current tab's root, which then slides back like a pop.
+            bool forward = tabOrder.IndexOf(tabRoot) > tabOrder.IndexOf(CurrentTab);
+
+            // Cleared first, as the new tab may open a popup of its own in OnEnable. The
+            // outgoing entry leaves the stack now, but stays active until it has slid away.
+            if (floor >= 0)
             {
-                // Hidden if the stack had a Screen layer entry, and left alone if not.
-                tabRoot.gameObject.SetActive(true);
+                stack.RemoveAt(floor);
+            }
+            ClearStack();
+            CurrentTab = tabRoot;
+
+            if (outgoing == tabRoot)
+            {
                 TabChanged?.Invoke(tabRoot);
                 return;
             }
 
-            previous.Prepare();
+            outgoing.Prepare();
             tabRoot.Prepare();
-            CurrentTab = tabRoot;
             tabRoot.gameObject.SetActive(true);
             TabChanged?.Invoke(tabRoot);
 
-            previous.Group.blocksRaycasts = false;
+            outgoing.Group.blocksRaycasts = false;
             tabRoot.Group.blocksRaycasts = false;
 
             transition.Play(
-                ScreenTransitions.TabSeconds,
-                ScreenTransitions.Crossfade(previous, tabRoot),
+                ScreenTransitions.ScreenSeconds,
+                ScreenTransitions.Slide(outgoing, tabRoot, forward),
                 () =>
                 {
                     tabRoot.ResetVisuals();
-                    Deactivate(previous);
+                    Deactivate(outgoing);
                 }
             );
         }
@@ -293,6 +304,13 @@ namespace SaySuomi.Navigation
             {
                 GoBack(isFromDim: true);
             }
+        }
+
+        /// <summary>Tab roots in tab bar order, which sets the slide direction.</summary>
+        internal void SetTabOrder(IEnumerable<AppScreen> tabRoots)
+        {
+            tabOrder.Clear();
+            tabOrder.AddRange(tabRoots);
         }
 
         // After scene load, so tab bars and screens exist. This runs in every scene, and Awake
@@ -465,12 +483,7 @@ namespace SaySuomi.Navigation
         /// </summary>
         private void RevealVisibleEntries()
         {
-            int first = stack.Count - 1;
-            while (first >= 0 && stack[first].Layer != ScreenLayer.Screen)
-            {
-                first--;
-            }
-
+            int first = FloorIndex();
             AppScreen floor = first >= 0 ? stack[first] : CurrentTab;
             floor.Prepare();
             floor.gameObject.SetActive(true);
@@ -480,6 +493,21 @@ namespace SaySuomi.Navigation
                 stack[i].Prepare();
                 stack[i].gameObject.SetActive(true);
             }
+        }
+
+        /// <summary>
+        /// The highest Screen layer entry, which hides everything below it, or -1 when the
+        /// tab root is not hidden.
+        /// </summary>
+        private int FloorIndex()
+        {
+            int index = stack.Count - 1;
+            while (index >= 0 && stack[index].Layer != ScreenLayer.Screen)
+            {
+                index--;
+            }
+
+            return index;
         }
 
         private void HideEverythingBelow(AppScreen screen)

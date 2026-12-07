@@ -152,6 +152,9 @@ session and NumberGame use this.
 `SelectTab` clears the stack, then shows the chosen tab root. Returning to a tab therefore
 always lands on its root. Selecting the tab whose root is already showing does nothing.
 
+The new tab slides in from the side its button is on, so `TabBar` passes its tab order to
+`Navigator`. Selecting the current tab from a screen above its root slides back to the root.
+
 `TabBar` updates from `TabChanged` rather than from its own button clicks, so its icons
 stay correct when back selects Freestyle.
 
