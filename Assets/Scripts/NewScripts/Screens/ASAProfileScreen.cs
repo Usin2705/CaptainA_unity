@@ -260,8 +260,9 @@ namespace SaySuomi.Screens
             feedbackModal = ModalScreen.Attach(feedbackPopUpGO);
 
             // Cancelled, this returns to the settings popup underneath. Deleted, there is no
-            // account left to show a profile or a guid for, so everything closes back to
-            // Advanced rather than returning to numbers that no longer belong to anyone.
+            // account left to show a profile or a guid for, so everything closes back to the
+            // task list, which asks for consent again, rather than returning to numbers that
+            // no longer belong to anyone.
             deleteConfirmModal.OnBack = () =>
             {
                 if (!string.IsNullOrEmpty(PlayerPrefs.GetString("UserGuid", "")))

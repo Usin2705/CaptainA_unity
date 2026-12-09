@@ -13,10 +13,13 @@ namespace SaySuomi.Screens
         protected override void Bind()
         {
             Wire(Content + "ProfileButton", OpenTab<ProfileScreen>);
-            Wire(Features + "ASAFeature/Button", OpenTab<AdvancedPracticeScreen>);
-            Wire(Features + "FreestyleFeature/Button", OpenTab<PracticeScreen>);
-            Wire(Features + "FlashcardsFeature/Button", OpenTab<PracticeScreen>);
-            Wire(Features + "NumberGameFeature/Button", OpenTab<PracticeScreen>);
+            Wire(Features + "ASAFeature/Button", OpenTab<ASATaskListScreen>);
+            Wire(Features + "FreestyleFeature/Button", () => OpenInPractice<FreestyleScreen>());
+            Wire(Features + "FlashcardsFeature/Button", () => OpenInPractice<FlashcardsScreen>());
+            Wire(
+                Features + "NumberGameFeature/Button",
+                () => OpenInPractice<NumberGameScreen>().SetTaskType(NGTaskType.EASY)
+            );
         }
 
         private void Wire(string path, UnityAction handler)
@@ -37,6 +40,15 @@ namespace SaySuomi.Screens
         {
             Navigator navigator = Navigator.GetManager();
             navigator.SelectTab(navigator.Get<T>());
+        }
+
+        // Opens the screen above the Practice tab, as its button there does, so the tab bar
+        // moves to Practice and back returns there rather than to Home.
+        private static T OpenInPractice<T>()
+            where T : AppScreen
+        {
+            Navigator navigator = Navigator.GetManager();
+            return navigator.PushOnTab<T>(navigator.Get<PracticeScreen>());
         }
     }
 }

@@ -83,6 +83,10 @@ public void PopToRoot();
 // Clears the stack. Does nothing when already on the root of that tab.
 public void SelectTab(AppScreen tabRoot);
 
+// SelectTab, then Push, in one slide. The tab root stays hidden until back reveals it.
+public T PushOnTab<T>(AppScreen tabRoot)
+    where T : AppScreen;
+
 public bool IsOpen(AppScreen screen);
 
 public T Get<T>()
@@ -154,6 +158,13 @@ always lands on its root. Selecting the tab whose root is already showing does n
 
 The new tab slides in from the side its button is on, so `TabBar` passes its tab order to
 `Navigator`. Selecting the current tab from a screen above its root slides back to the root.
+
+To open a screen that belongs to another tab, as the Home feature buttons do for Practice, use
+`PushOnTab`. Calling `SelectTab` and then `Push` would cut the tab slide short, because `Push`
+snaps any running transition to its end. `PushOnTab` instead slides straight from what shows now
+to the new screen, and moves the tab bar to the new tab. It falls back to `SelectTab` and `Push`
+when that tab is already current, or when the screen is an overlay, because both need the tab
+root showing.
 
 `TabBar` updates from `TabChanged` rather than from its own button clicks, so its icons
 stay correct when back selects Freestyle.

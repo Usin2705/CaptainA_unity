@@ -375,8 +375,7 @@ public static class Const
     public const string INSTRUCTION_ADVANCE =
         "The Automatic Speaking Assessment estimates your Finnish speaking level. "
         + "Choose a task, record your answer, and you will get an overall level plus "
-        + "scores for fluency, pronunciation, accuracy and range.\n\n"
-        + "You can also practise speaking numbers with PuheNumero.";
+        + "scores for fluency, pronunciation, accuracy and range.";
     public const string INSTRUCTION_PROFILE =
         "Your profile shows the average score you got for each phone. <b>Click</b> on the label "
         + "for instruction (text, photo, and video) on how to pronounce the phoneme correctly. \n\n"

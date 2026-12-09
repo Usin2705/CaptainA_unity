@@ -100,8 +100,6 @@ namespace SaySuomi.Screens
         private float currentTime = 2.0f;
         private string transcript;
 
-        public override bool IsTabRoot => true;
-
         protected override void Bind()
         {
             // This is for testing purposes

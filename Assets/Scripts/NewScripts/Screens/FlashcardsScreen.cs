@@ -26,8 +26,6 @@ namespace SaySuomi.Screens
         private bool pointerDown;
         private float pointerDownTimer;
 
-        public override bool IsTabRoot => true;
-
         protected override void Bind()
         {
             decks.AddRange(GetComponentsInChildren<FlashcardDeck>(true));

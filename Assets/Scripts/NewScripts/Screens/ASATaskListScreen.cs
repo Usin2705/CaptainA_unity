@@ -55,13 +55,22 @@ namespace SaySuomi.Screens
         [SerializeField]
         private TMP_InputField overallFeedbackTextGO;
 
+        [Header("Onboarding")]
+        [Tooltip("The consent and background forms, owed before the tasks can be used.")]
+        [SerializeField]
+        private ASAOnboarding onboarding;
+
         private ModalScreen overallFeedbackModal;
 
         private LocalizedTextHelper profileErrorHelper;
 
+        public override bool IsTabRoot => true;
+
         protected override void Bind()
         {
             Navigator navigator = Navigator.GetManager();
+
+            onboarding.Bind();
 
             ButtonWiring.Replace(backButton, () => navigator.Back());
             for (int i = 0; i < taskButtons.Length; i++)
@@ -103,9 +112,25 @@ namespace SaySuomi.Screens
             // Stops animated dropdown error message from appearing
             ErrorBanner.Hide(errorPopupGO);
 
-            Debug.Log(PlayerPrefs.GetInt("TasksSent"));
-            // Ask general feedback if number of completed tasks so far is a multiple of 5
-            OverallFeedback();
+            // Opening the tab is what clears its new-feature dot - the learner has now seen
+            // whatever it was pointing at. Recorded here rather than on the tab button so that
+            // every route in counts, and so the dot cannot be cleared by a tap that does not
+            // actually arrive. TabBar reads this back and hides the dot.
+            NewFeatureBadge.MarkSeen(Const.PREF_SEEN_ADVANCED, Const.VER_MAX_SHOW_ADVANCED);
+
+            // Feedback is only asked of learners who can use the tasks.
+            if (!onboarding.ShowIfNeeded())
+            {
+                Debug.Log(PlayerPrefs.GetInt("TasksSent"));
+                // Ask general feedback if number of completed tasks so far is a multiple of 5
+                OverallFeedback();
+            }
+
+            // Last, so it opens above the forms and is read before them.
+            if (!PlayerPrefs.HasKey(Const.PREF_INS_ADVANCE))
+            {
+                InstructionModal.Show(Const.PREF_INS_ADVANCE, Const.INSTRUCTION_ADVANCE);
+            }
         }
 
         private void OnDestroy()

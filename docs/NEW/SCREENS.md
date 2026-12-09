@@ -8,11 +8,10 @@ Every screen and modal in the app, and how they connect.
 | ------------------------ | -------- | ----------------------------- |
 | `FreestyleScreen`        | Tab root | Freestyle pronunciation       |
 | `FlashcardsScreen`       | Tab root | Flashcard deck list           |
-| `AdvancedPracticeScreen` | Tab root | Advanced home and language    |
+| `ASATaskListScreen`      | Tab root | ASA task list, Advanced tab   |
 | `ProgressScreen`         | Tab root | Phoneme progress              |
 | `FlashcardSessionScreen` | Screen   | A flashcard session           |
 | `NumberGameScreen`       | Screen   | Number game                   |
-| `ASATaskListScreen`      | Screen   | ASA task list                 |
 | `ASATaskScreen`          | Screen   | One ASA speaking task         |
 | `ASAResultsScreen`       | Screen   | ASA feedback for a task       |
 | `ASAProfileScreen`       | Screen   | ASA level and account         |
@@ -27,8 +26,8 @@ Every screen and modal in the app, and how they connect.
 | Instruction         | `InstructionModal`   | Any tab or Phoneme | Closes, not marked as seen                                         |
 | Survey              | `SurveyModal`        | Recording count    | Closes                                                             |
 | Secret              | `SecretModal`        | Info               | Closes                                                             |
-| Consent             | `ModalScreen.Attach` | Advanced           | Same as Refuse                                                     |
-| Background form     | `ModalScreen.Attach` | Advanced           | Closes, blocked while sending                                      |
+| Consent             | `ASAOnboarding`      | Task list          | Same as Refuse: goes to Home                                       |
+| Background form     | `ASAOnboarding`      | Task list          | Goes to Home, blocked while sending                                |
 | Task loading        | `TaskSendingModal`   | Task               | Blocked until an error                                             |
 | Profile loading     | `LoadingModal`       | Task list, profile | Blocked until an error                                             |
 | Overall feedback    | `ModalScreen.Attach` | Task list          | Closes, counts as declining                                        |
@@ -36,7 +35,7 @@ Every screen and modal in the app, and how they connect.
 | Results dimension   | `ModalScreen.Attach` | Results            | Closes                                                             |
 | Results feedback    | `ModalScreen.Attach` | Results            | Closes                                                             |
 | Profile settings    | `ModalScreen.Attach` | Profile            | Closes                                                             |
-| Delete confirmation | `ModalScreen.Attach` | Settings           | Closes, blocked while deleting. After deleting, closes to Advanced |
+| Delete confirmation | `ModalScreen.Attach` | Settings           | Closes, blocked while deleting. After deleting, closes to the list |
 | Profile feedback    | `ModalScreen.Attach` | Profile            | Closes                                                             |
 
 Back leaves an instruction unmarked, as closing one by navigation does today, so it shows
@@ -64,9 +63,9 @@ flowchart TD
     progress -- "Info button" --> info["Info (overlay)"]
     info -. "Secret button, off in the scene" .-> secret["Secret (modal)"]
 
-    advanced["Advanced"] -- "Number game button" --> numbergame["Number game"]
-    numbergame -- "Back" --> advanced
-    advanced -- "ASA button" --> asa[["ASA flow, see below"]]
+    practice["Practice"] -- "Number game button" --> numbergame["Number game"]
+    numbergame -- "Back" --> practice
+    advanced(["Advanced tab"]) --> asa[["ASA flow, see below"]]
 ```
 
 Back from an overlay or modal returns to whatever opened it, so those arrows are omitted.
@@ -75,17 +74,17 @@ Back from an overlay or modal returns to whatever opened it, so those arrows are
 
 ```mermaid
 flowchart TD
-    advanced["Advanced"] -- "ASA button" --> gate{"Onboarding state"}
+    open(["Advanced tab or Home ASA button"]) --> gate{"Onboarding state"}
     gate -- "No consent" --> consent["Consent (modal)"]
     gate -- "Consent, no form" --> form["Background form (modal)"]
     gate -- "Both complete" --> list["Task list"]
 
     consent -- "Accept" --> form
-    consent -- "Refuse or back" --> advanced
+    consent -- "Refuse or back" --> home["Home"]
     form -- "Server confirms user" --> list
-    form -- "Back" --> advanced
+    form -- "Back" --> home
 
-    list -- "Back" --> advanced
+    list -- "Back" --> home
     list -- "Task 1 to 6" --> task["Task"]
     list -. "Automatic after 10 tasks" .-> overall["Overall feedback (modal)"]
     list -- "Profile button" --> profileloading["Profile loading (modal)"]
@@ -93,7 +92,7 @@ flowchart TD
     profileloading -- "Request succeeds" --> profile["Profile"]
     profileloading -- "Back after failure" --> list
     profile -- "Back" --> list
-    profile -- "Dismiss after account deletion" --> advanced
+    profile -- "Dismiss after account deletion" --> gate
 
     task -- "Back, once any recording has stopped" --> list
     task -- "Send" --> loading["Task loading (modal)"]
@@ -102,8 +101,11 @@ flowchart TD
     results -- "New Task or back" --> list
 ```
 
-Consent missing with the form marked complete has no branch, so the ASA button does nothing in
-that state. This matches the old code.
+The task list is the Advanced tab's root, and `ASAOnboarding` opens the forms over it each time it
+opens, so the tasks are never usable before both are done. Closing either form unfinished goes to
+Home rather than revealing the list. Consent missing with the form marked complete opens the consent
+sheet, and accepting it asks for the form again, because accepting creates a user the server has
+not seen yet.
 
 ## Navigator calls
 

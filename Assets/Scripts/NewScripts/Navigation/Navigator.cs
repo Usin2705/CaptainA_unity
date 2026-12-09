@@ -24,7 +24,10 @@ namespace SaySuomi.Navigation
         private ModalHost modalHost;
         private AppScreen home;
 
-        /// <summary>Raised after the new tab is active, so its OnEnable has already run.</summary>
+        /// <summary>
+        /// Raised once the new tab is current. After SelectTab its root is active, so its
+        /// OnEnable has already run. After PushOnTab the root stays hidden under the new screen.
+        /// </summary>
         public event Action<AppScreen> TabChanged;
 
         public AppScreen CurrentTab { get; private set; }
@@ -294,6 +297,70 @@ namespace SaySuomi.Navigation
                     Deactivate(outgoing);
                 }
             );
+        }
+
+        /// <summary>
+        /// Selects a tab and opens a screen above its root in one slide from what shows now,
+        /// rather than a tab slide cut short by a push. Back then returns to that root.
+        /// </summary>
+        public T PushOnTab<T>(AppScreen tabRoot)
+            where T : AppScreen
+        {
+            T screen = Get<T>();
+            if (screen == null)
+            {
+                return null;
+            }
+
+            // Both need the tab root showing: one is already on it, and an overlay covers it.
+            if (tabRoot == CurrentTab || screen.Layer != ScreenLayer.Screen)
+            {
+                SelectTab(tabRoot);
+                return Push<T>();
+            }
+
+            FinishTransition();
+
+            if (stack.Contains(screen))
+            {
+                Debug.LogWarning($"Navigator: {typeof(T).Name} is already open.");
+                return screen;
+            }
+
+            int floor = FloorIndex();
+            AppScreen outgoing = floor >= 0 ? stack[floor] : CurrentTab;
+            bool forward = tabOrder.IndexOf(tabRoot) > tabOrder.IndexOf(CurrentTab);
+
+            // As in SelectTab, the outgoing entry leaves the stack now but stays active until
+            // it has slid away.
+            if (floor >= 0)
+            {
+                stack.RemoveAt(floor);
+            }
+            ClearStack();
+            CurrentTab = tabRoot;
+
+            outgoing.Prepare();
+            screen.Prepare();
+
+            // On the stack before it activates, because its OnEnable may open a modal above it.
+            stack.Add(screen);
+            screen.gameObject.SetActive(true);
+            TabChanged?.Invoke(tabRoot);
+
+            outgoing.Group.blocksRaycasts = false;
+            screen.Group.blocksRaycasts = false;
+
+            transition.Play(
+                ScreenTransitions.ScreenSeconds,
+                ScreenTransitions.Slide(outgoing, screen, forward),
+                () =>
+                {
+                    screen.ResetVisuals();
+                    Deactivate(outgoing);
+                }
+            );
+            return screen;
         }
 
         internal void BackFromDim()

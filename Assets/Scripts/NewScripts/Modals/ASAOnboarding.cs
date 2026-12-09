@@ -2,23 +2,21 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using SaySuomi.Managers;
-using SaySuomi.Modals;
 using SaySuomi.Navigation;
+using SaySuomi.Screens;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace SaySuomi.Screens
+namespace SaySuomi.Modals
 {
-    public class AdvancedPracticeScreen : AppScreen
+    /// <summary>
+    /// The consent sheet and background form, which a learner completes before using the
+    /// assessment. ASATaskListScreen opens whichever is still owed each time it opens, and
+    /// closing either one unfinished leaves the tab.
+    /// </summary>
+    public class ASAOnboarding : MonoBehaviour
     {
-        [Header("Advanced Home")]
-        [SerializeField]
-        private Button asaButton;
-
-        [SerializeField]
-        private Button numberGameButton;
-
         [Header("Consent Modal")]
         [SerializeField]
         private GameObject consentPopUpGO;
@@ -74,14 +72,20 @@ namespace SaySuomi.Screens
         private ModalScreen consentModal;
         private ModalScreen backgroundModal;
 
-        public override bool IsTabRoot => true;
+        private static bool HasConsent => PlayerPrefs.GetInt("ConsentGiven", 0) == 1;
 
-        protected override void Bind()
+        private static bool HasSentForm => PlayerPrefs.GetInt("BackgroundFormCompleted", 0) == 1;
+
+        /// <summary>
+        /// Wires the forms. ASATaskListScreen calls this from its own Bind, because Navigator
+        /// only sets up screens.
+        /// </summary>
+        public void Bind()
         {
-            ButtonWiring.Replace(numberGameButton, () => OnNumberGameButtonClicked());
-            ButtonWiring.Replace(asaButton, ProceedToASA);
+            MissingReferences.Report(this);
+
             ButtonWiring.Replace(acceptButton, AcceptConsent);
-            ButtonWiring.Replace(refuseButton, RefuseConsent);
+            ButtonWiring.Replace(refuseButton, () => Navigator.GetManager().Back());
             ButtonWiring.Replace(linkButton, LinkButtonPressed);
             ButtonWiring.Replace(sendButton, GetUserInput);
 
@@ -92,65 +96,44 @@ namespace SaySuomi.Screens
 
             consentModal = ModalScreen.Attach(consentPopUpGO);
             backgroundModal = ModalScreen.Attach(backgroundPopUpGO);
+
+            // Accept and Send record their step before closing their form, so only an
+            // unfinished form leaves. Refuse, back and a tap on the dim all come through here.
+            consentModal.OnBack = () => LeaveUnless(HasConsent);
+            backgroundModal.OnBack = () => LeaveUnless(HasSentForm);
         }
 
-        private void OnEnable()
+        /// <summary>Opens the form the learner still owes. Returns false once both are done.</summary>
+        public bool ShowIfNeeded()
         {
-            errorMessage.enabled = false;
-
-            // Opening the tab is what clears its new-feature dot - the learner has now seen
-            // whatever it was pointing at. Recorded here rather than on the tab button so that
-            // every route in counts, and so the dot cannot be cleared by a tap that does not
-            // actually arrive. TabBar reads this back and hides the dot.
-            NewFeatureBadge.MarkSeen(Const.PREF_SEEN_ADVANCED, Const.VER_MAX_SHOW_ADVANCED);
-
-            // Check if the instruction panel has been shown before
-            if (!PlayerPrefs.HasKey(Const.PREF_INS_ADVANCE))
-            {
-                InstructionModal.Show(Const.PREF_INS_ADVANCE, Const.INSTRUCTION_ADVANCE);
-            }
-        }
-
-        private void OnNumberGameButtonClicked(NGTaskType taskType = NGTaskType.EASY)
-        {
-            // Go to number game (not very polished or functional for now)
-            Navigator.GetManager().Push<NumberGameScreen>().SetTaskType(taskType);
-        }
-
-        // The assessment used to sit behind a secret code while it was being trialled. It is a
-        // public feature now, so the button goes straight through - consent and the background
-        // form are the only gates that remain.
-        private void ProceedToASA()
-        {
-            Navigator navigator = Navigator.GetManager();
-
-            // Go to ASA task selection if consent has been given and the background form has been filled
-            // Open relevant pop-ups otherwise
-            if (
-                PlayerPrefs.GetInt("ConsentGiven", 0) == 1
-                && PlayerPrefs.GetInt("BackgroundFormCompleted", 0) == 1
-            )
-            {
-                Debug.Log(PlayerPrefs.GetString("UserGuid"));
-                navigator.Push<ASATaskListScreen>();
-            }
-
-            if (
-                PlayerPrefs.GetInt("ConsentGiven", 0) == 1
-                && PlayerPrefs.GetInt("BackgroundFormCompleted", 0) == 0
-            )
-            {
-                navigator.Open(backgroundModal);
-            }
-
-            if (
-                PlayerPrefs.GetInt("ConsentGiven", 0) == 0
-                && PlayerPrefs.GetInt("BackgroundFormCompleted", 0) == 0
-            )
+            if (!HasConsent)
             {
                 ResetConsentSheet();
-                navigator.Open(consentModal);
+                Navigator.GetManager().Open(consentModal);
+                return true;
             }
+
+            if (!HasSentForm)
+            {
+                OpenBackgroundForm();
+                return true;
+            }
+
+            return false;
+        }
+
+        // The task list is only for learners who have done both forms, so closing one
+        // unfinished goes home rather than revealing it. Selecting a tab closes the form too.
+        private static bool LeaveUnless(bool isDone)
+        {
+            if (isDone)
+            {
+                return false;
+            }
+
+            Navigator navigator = Navigator.GetManager();
+            navigator.SelectTab(navigator.Get<HomeScreen>());
+            return true;
         }
 
         // The sheet is a single reused object, so clear it every time it opens. Without this
@@ -160,6 +143,12 @@ namespace SaySuomi.Screens
         {
             consentReadToggle.isOn = false;
             acceptButton.interactable = false;
+        }
+
+        private void OpenBackgroundForm()
+        {
+            errorMessage.enabled = false;
+            Navigator.GetManager().Open(backgroundModal);
         }
 
         private void LinkButtonPressed()
@@ -177,20 +166,18 @@ namespace SaySuomi.Screens
 
             PlayerPrefs.SetInt("ConsentGiven", 1);
 
+            // The server has not heard of the new guid until the form is sent, so the form is
+            // owed again even if partly cleared PlayerPrefs still mark it as sent.
+            PlayerPrefs.SetInt("BackgroundFormCompleted", 0);
+
             PlayerPrefs.SetString("AppVersion", Application.version);
 
             string timestamp = System.DateTime.UtcNow.ToString("o");
             PlayerPrefs.SetString("ConsentTimestamp", timestamp);
             PlayerPrefs.Save();
 
-            Navigator navigator = Navigator.GetManager();
-            navigator.Back();
-            navigator.Open(backgroundModal);
-        }
-
-        private void RefuseConsent()
-        {
             Navigator.GetManager().Back();
+            OpenBackgroundForm();
         }
 
         private void GetUserInput()
@@ -256,10 +243,12 @@ namespace SaySuomi.Screens
             sendButton.interactable = false;
             errorMessage.enabled = false;
 
-            // Back waits too, because leaving now would open the task list behind the learner
-            // when the server answers.
+            // Back waits too, because leaving now would reveal the task list behind the
+            // learner when the server answers.
             backgroundModal.Dismissible = false;
 
+            // Runs on this object, which sits on the task list. That stays active under the
+            // form, and the form cannot be left while this waits.
             StartCoroutine(
                 NetworkManager
                     .GetManager()
@@ -281,9 +270,8 @@ namespace SaySuomi.Screens
                             PlayerPrefs.SetInt("BackgroundFormCompleted", 1);
                             PlayerPrefs.Save();
 
-                            Navigator navigator = Navigator.GetManager();
-                            navigator.Back();
-                            navigator.Push<ASATaskListScreen>();
+                            // The task list is already open underneath.
+                            Navigator.GetManager().Back();
                         }
                     )
             );
