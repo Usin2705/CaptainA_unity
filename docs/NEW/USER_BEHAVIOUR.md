@@ -99,14 +99,18 @@ To add an event: copy the closest struct in `UserEventModels.cs`, change `Name`,
 
 Not done yet. Where the calls belong:
 
-- **Start:** `AdvancedPracticeScreen.ProceedToASA` → `StartSession()`. Also after onboarding
-  succeeds in `AdvancedPracticeScreen.GetUserInput`: a first-time learner has no guid at the tap.
-- **End:** leaving the assessment → `EndSession()`: a `HandleBack` override on
-  `ASATaskListScreen`, and `Navigator.TabChanged` (another tab). Not `AdvancedPracticeScreen.OnDisable`: that screen is also
-  disabled while the task list covers it. Closing the app is automatic.
-  `NetworkManager.ClearLocalASAData` → `Forget()`.
-- **Task list / profile:** open in `OnEnable`, close in `OnDisable`. The task list is now
-  disabled while a task or the profile covers it, so it reports as closed during that time.
+- **Start:** `StartSession()` in `ASATaskListScreen.OnEnable`, where `onboarding.ShowIfNeeded()`
+  returns false. It starts nothing while a session is running, so returning from a task is fine.
+  Also in `ASAOnboarding.GetUserInput` once the server confirms the user: a first-time learner has
+  no guid before then, and the task list is already open under the form, so its `OnEnable` does
+  not run again.
+- **End:** leaving the assessment → `EndSession()`: `Navigator.TabChanged` to any tab other than
+  Advanced. Back on the task list selects Home, so this covers back too. Not
+  `ASATaskListScreen.OnDisable`: the task list is also disabled while a task or results cover it.
+  Closing the app is automatic. `NetworkManager.ClearLocalASAData` → `Forget()`.
+- **Task list / profile:** open in `OnEnable`, close in `OnDisable`. The task list is disabled
+  while a task or results cover it, so it reports as closed during that time. The profile is its
+  own tab, so it closes when the learner leaves that tab.
 - **Task panel:** open in `ASATaskScreen.DisplayTask`, close in `OnDisable`. The task screen
   no longer stays active under the task list. It is also disabled while results cover it,
   so `task_panel_toggled` now closes when results open, not at "new task". Check that the
@@ -117,10 +121,11 @@ Not done yet. Where the calls belong:
 - **Popups:** `PanelEventWatcher` on the loading, info and dimension popups; ids from
   `asrResultASA` in the results screen. It can sit alongside `ModalScreen.Attach`.
 - **Scroll:** `ScrollDepthReporter` on the results and profile scroll views.
-- **Timeout:** subscribe to `UserEvents.SessionTimedOut`, for example in
-  `AdvancedPracticeScreen.Awake`, because `OnEnable` would stop listening while it is covered. The
-  handler calls `Navigator.PopTo<ASATaskListScreen>()`, which closes everything above the
-  task list, including popups. `ASATaskScreen.OnDisable` cancels a recording in progress.
+- **Timeout:** subscribe to `UserEvents.SessionTimedOut` in `ASATaskListScreen.Bind`, which runs
+  once at launch, and unsubscribe in `OnDestroy`. Not in `OnEnable`, because `OnDisable` would stop
+  listening while a task covers the task list. The handler calls
+  `Navigator.PopTo<ASATaskListScreen>()`, which closes everything above the task list, including
+  popups. `ASATaskScreen.OnDisable` cancels a recording in progress.
 
 ## Open questions
 

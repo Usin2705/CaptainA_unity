@@ -65,17 +65,21 @@ never opened.
 
 ## Hierarchy
 
-Sibling order sets draw order, so this order keeps tabs below overlays and modals:
+Sibling order sets draw order, so this order keeps tabs below overlays and modals, and the tab bar
+above everything, the dim included:
 
 ```text
 Canvas
-├── Tabs       FreestyleScreen, FlashcardsScreen, AdvancedPracticeScreen, ProgressScreen
-├── Screens    FlashcardSessionScreen, NumberGameScreen, ASATaskListScreen, ASATaskScreen,
-│              ASAResultsScreen, ASAProfileScreen
-├── TabBar     Freestyle, Flashcard, Advanced (holds NewFeatureBadgeGO), Progress
+├── Tabs       HomeScreen, PracticeScreen, ASATaskListScreen, ASAProfileScreen
+├── Screens    FreestyleScreen, FlashcardsScreen, FlashcardSessionScreen, NumberGameScreen,
+│              ASATaskScreen, ASAResultsScreen, ProgressScreen
 ├── Overlays   ScoreDetailScreen, PhonemeScreen, InfoScreen
-└── Modals     ModalDim, then every popup
+├── Modals     ModalDim, then every popup
+└── TabBar     Home, Practice, Advanced, Profile
 ```
+
+Overlays and popups therefore draw under the tab bar, so keep anything that must stay visible
+out of the bottom of the screen.
 
 `Tabs`, `Screens`, `Overlays` and `Modals` are plain groups that only hold other objects. Each
 must stay active, and its `RectTransform` must stretch to fill the Canvas, or the screens inside
@@ -97,32 +101,8 @@ popup. Popups used by one screen start with that screen's name, such as `ASAProf
 | --------------------------------------- | --------------------------------------------------------------------- |
 | Screens and app-wide modals             | Class, through `Navigator`                                            |
 | Tab buttons                             | `TabButton`, in hierarchy order, so adding a tab needs no code change |
-| New-feature dot                         | `NewFeatureDot`                                                       |
 | Objects inside a screen or modal        | `[SerializeField]` fields, checked at launch                          |
 | Children of a prefab created at runtime | `transform.Find` on the new instance, because it is not in the scene  |
-
-## Experimental tab button
-
-`SaySuomi.Navigation.Experimental.TabButton` is a trial replacement for `TabButton`. It takes a
-background icon, a label and an icon for the label, instead of an active and an inactive icon. The
-label is a `LocalizedString` or a plain string, and the localized one wins when both are set. It takes its colours from the `Button` on the same object, and tints the background, the label icon
-and the label with them: **Normal Color**, **Selected Color** for the active tab, and **Pressed
-Color** while the tab is pressed or held. Pressed wins, and sliding off the tab while holding it shows
-the colour underneath, because releasing there does not click. Only the Freestyle tab uses it so far.
-
-It follows `TabChanged` itself, because `TabBar` only finds the original `TabButton`, so it needs no
-change to `TabBar`. The new-feature dot stays with `TabBar`.
-
-To try it on a tab:
-
-1. Remove the original `TabButton` from the tab's button. Keep its `Button` and `Image`, because that
-   `Image` becomes the background.
-2. Add a child `Image` for the label icon and a child `TextMeshProUGUI` for the label.
-3. Add the experimental `TabButton` and assign its screen, background icon, label icon, one of the
-   two labels and the two children.
-4. Set the colours on the `Button`. Leave its **Transition** on **Color Tint** so they stay visible in
-   the Inspector. `TabButton` turns the transition off when the app runs and applies the tint itself,
-   because the transition only tints one graphic and has no state for the active tab.
 
 ## Adding a screen
 

@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using SaySuomi.Managers;
+using SaySuomi.Modals;
 using SaySuomi.Navigation;
 using TMPro;
 using UnityEngine;
@@ -76,9 +77,6 @@ namespace SaySuomi.Screens
 
         [Header("Profile: Buttons and Errors")]
         [SerializeField]
-        private Button profileBackButton;
-
-        [SerializeField]
         private Button settingsButton;
 
         [SerializeField]
@@ -87,6 +85,29 @@ namespace SaySuomi.Screens
         [Tooltip("Drop-down error message, shown through ErrorBanner.")]
         [SerializeField]
         private GameObject errorPopupGO;
+
+        [Header("Onboarding Needed Modal")]
+        [Tooltip("Says the consent and background forms come first. Shown until both are done.")]
+        [SerializeField]
+        private GameObject onboardingNeededPopUpGO;
+
+        [Tooltip("Hidden while the popup above is open: everything here but the top panel.")]
+        [SerializeField]
+        private GameObject[] hiddenUntilOnboarded;
+
+        [Header("Profile Loading Modal")]
+        [SerializeField]
+        private LoadingModal profileLoadingModal;
+
+        [SerializeField]
+        private GameObject loadingIconGO;
+
+        [Tooltip("Shown only after the request fails.")]
+        [SerializeField]
+        private GameObject profileLoadingBackButtonGO;
+
+        [SerializeField]
+        private GameObject profileLoadingErrorTextGO;
 
         [Header("Settings Modal")]
         [SerializeField]
@@ -146,6 +167,7 @@ namespace SaySuomi.Screens
         [SerializeField]
         private TMP_InputField comparisonFeedbackTextGO;
 
+        private ModalScreen onboardingNeededModal;
         private ModalScreen settingsModal;
         private ModalScreen deleteConfirmModal;
         private ModalScreen feedbackModal;
@@ -200,6 +222,13 @@ namespace SaySuomi.Screens
 
         private LocalizedTextHelper insufficientDataHelper;
 
+        private LocalizedTextHelper profileErrorHelper;
+
+        // The last profile response, and the TasksSent count it was fetched at. Null when
+        // there is none to show again, so the next visit fetches.
+        private string loadedJson;
+        private int loadedAtTasksSent;
+
         private string guid;
 
         // The level the server last reported, which is what a step is measured from. Set only
@@ -211,6 +240,8 @@ namespace SaySuomi.Screens
         // hidden while it is. Filling the value in is all that is needed to bring them back.
         private static bool LevelChangeConfigured =>
             !string.IsNullOrEmpty(Secret.ASA_SET_LEVEL_URL);
+
+        public override bool IsTabRoot => true;
 
         protected override void Bind()
         {
@@ -236,7 +267,6 @@ namespace SaySuomi.Screens
 
             Navigator navigator = Navigator.GetManager();
 
-            ButtonWiring.Replace(profileBackButton, () => navigator.Back());
             ButtonWiring.Replace(settingsButton, () => navigator.Open(settingsModal));
             ButtonWiring.Replace(settingsBackButton, () => navigator.Back());
             ButtonWiring.Replace(guidCopyButton, () => GUIUtility.systemCopyBuffer = guid);
@@ -254,15 +284,30 @@ namespace SaySuomi.Screens
             ButtonWiring.Replace(feedbackSendButton, SendFeedback);
             ButtonWiring.Replace(advanceLevelButtonGO.GetComponent<Button>(), () => ChangeLevel(1));
             ButtonWiring.Replace(revertLevelButtonGO.GetComponent<Button>(), () => ChangeLevel(-1));
+            ButtonWiring.Replace(
+                profileLoadingBackButtonGO.GetComponent<Button>(),
+                () => navigator.Back()
+            );
+
+            profileLoadingModal.Dismissible = false;
+
+            // The profile has nothing to show behind it, so closing it leaves the tab, as
+            // closing an unfinished consent or background form does. It has no button: back
+            // and a tap on the dim are the ways out.
+            onboardingNeededModal = ModalScreen.Attach(onboardingNeededPopUpGO);
+            onboardingNeededModal.OnBack = () =>
+            {
+                navigator.SelectTab(navigator.Get<HomeScreen>());
+                return true;
+            };
 
             settingsModal = ModalScreen.Attach(settingsPopupGO);
             deleteConfirmModal = ModalScreen.Attach(deleteConfirmPopupGO);
             feedbackModal = ModalScreen.Attach(feedbackPopUpGO);
 
             // Cancelled, this returns to the settings popup underneath. Deleted, there is no
-            // account left to show a profile or a guid for, so everything closes back to the
-            // task list, which asks for consent again, rather than returning to numbers that
-            // no longer belong to anyone.
+            // account left to show a profile or a guid for, so everything closes and the learner
+            // goes to Home, rather than back to numbers that no longer belong to anyone.
             deleteConfirmModal.OnBack = () =>
             {
                 if (!string.IsNullOrEmpty(PlayerPrefs.GetString("UserGuid", "")))
@@ -270,7 +315,7 @@ namespace SaySuomi.Screens
                     return false;
                 }
 
-                navigator.PopToRoot();
+                navigator.SelectTab(navigator.Get<HomeScreen>());
                 return true;
             };
 
@@ -291,17 +336,44 @@ namespace SaySuomi.Screens
             // Stops animated dropdown error message from appearing
             ErrorBanner.Hide(errorPopupGO);
 
-            // Set proper game objects active and establish button behavior
-            levelBarGO.SetActive(true);
-            revertLevelButtonGO.SetActive(true);
-            advanceLevelButtonGO.SetActive(true);
-            performanceInfo.SetActive(true);
-            rankInfo.SetActive(true);
-            feedbackButtonGO.SetActive(true);
-            insufficientDataNoticeGO.SetActive(false);
+            // Without both forms there is no account to fetch a profile for, so only the top
+            // panel shows, rather than the scene's placeholder values.
+            bool onboarded = ASAOnboarding.IsComplete;
+            ShowProfileItems(onboarded);
+            if (!onboarded)
+            {
+                Navigator.GetManager().Open(onboardingNeededModal);
+                return;
+            }
 
             guid = PlayerPrefs.GetString("UserGuid");
             guidTextGO.text = guid;
+
+            // Only a new task can move the comparison, so the server is asked again only once
+            // one has been sent. Otherwise the last response is drawn again rather than left as
+            // it was, because OnDisable stopped its text following the language and may have
+            // cut the ring's animation short.
+            if (loadedJson != null && loadedAtTasksSent == PlayerPrefs.GetInt("TasksSent", 0))
+            {
+                ShowStats(loadedJson);
+            }
+            else
+            {
+                LoadProfile();
+            }
+        }
+
+        private void OnDestroy()
+        {
+            profileErrorHelper?.ClearText();
+        }
+
+        private void ShowProfileItems(bool visible)
+        {
+            foreach (GameObject item in hiddenUntilOnboarded)
+            {
+                item.SetActive(visible);
+            }
         }
 
         private void OnDisable()
@@ -508,8 +580,18 @@ namespace SaySuomi.Screens
         /// that rather than on percentile == -1, which cannot be told apart from a genuine
         /// bottom-of-cohort result.
         /// </summary>
-        public void ShowStats(string json)
+        private void ShowStats(string json)
         {
+            // The full panel first. NotEnoughTasks hides parts of it, and a reload after a level
+            // change can go from that to a ranked result without OnEnable running in between.
+            levelBarGO.SetActive(true);
+            revertLevelButtonGO.SetActive(true);
+            advanceLevelButtonGO.SetActive(true);
+            performanceInfo.SetActive(true);
+            rankInfo.SetActive(true);
+            feedbackButtonGO.SetActive(true);
+            insufficientDataNoticeGO.SetActive(false);
+
             Stats stats = JsonUtility.FromJson<Stats>(json);
 
             if (!string.IsNullOrEmpty(stats.status) || stats.percentile == -1f)
@@ -626,6 +708,68 @@ namespace SaySuomi.Screens
             return Array.IndexOf(Const.ASA_LEVELS, cefrLevel);
         }
 
+        /// <summary>
+        /// Fetches the profile behind the loading popup, then shows it. Whatever was loaded
+        /// before is dropped first, so a request that fails is tried again on the next visit.
+        ///
+        /// Runs on NetworkManager rather than on this screen, so the request outlives the screen
+        /// being switched off. The popup stops the learner leaving while it waits.
+        /// </summary>
+        private void LoadProfile()
+        {
+            loadedJson = null;
+            int tasksSent = PlayerPrefs.GetInt("TasksSent", 0);
+
+            ShowProfileLoading();
+
+            NetworkManager network = NetworkManager.GetManager();
+
+            network.StartCoroutine(
+                network.ServerPost_profile(
+                    POSTType.ASA_PROFILE,
+                    json =>
+                    {
+                        if (json == null)
+                        {
+                            ShowProfileError();
+                            return;
+                        }
+
+                        loadedJson = json;
+                        loadedAtTasksSent = tasksSent;
+
+                        profileLoadingModal.Dismissible = true;
+                        Navigator.GetManager().Back();
+
+                        ShowStats(json);
+                    }
+                )
+            );
+        }
+
+        private void ShowProfileLoading()
+        {
+            profileLoadingModal.Dismissible = false;
+            loadingIconGO.SetActive(true);
+            profileLoadingErrorTextGO.SetActive(false);
+            profileLoadingBackButtonGO.SetActive(false);
+            Navigator.GetManager().Open(profileLoadingModal);
+        }
+
+        /// <summary>Shows the last failed request on the loading popup, with its back button.</summary>
+        private void ShowProfileError()
+        {
+            profileLoadingModal.Dismissible = true;
+            loadingIconGO.SetActive(false);
+            profileLoadingErrorTextGO.SetActive(true);
+            profileLoadingBackButtonGO.SetActive(true);
+
+            profileErrorHelper ??= new LocalizedTextHelper(
+                profileLoadingErrorTextGO.GetComponent<TextMeshProUGUI>()
+            );
+            ServerNotices.Show(profileErrorHelper, NetworkManager.GetManager().lastServerError);
+        }
+
         private void SendFeedback()
         {
             var helpful = comparisonRatingOptions.ActiveToggles().FirstOrDefault();
@@ -685,6 +829,10 @@ namespace SaySuomi.Screens
                     .GetManager()
                     .ServerPost_deleteUser(serverConfirmed =>
                     {
+                        // The local data is gone whatever the server said, so the stored profile
+                        // no longer belongs to anyone.
+                        loadedJson = null;
+
                         NetworkManager network = NetworkManager.GetManager();
 
                         if (network.DataConfirmedDeleted)
@@ -802,13 +950,12 @@ namespace SaySuomi.Screens
             SetLevelButtonsInteractable(false);
 
             NetworkManager network = NetworkManager.GetManager();
-            ASATaskListScreen taskList = Navigator.GetManager().Get<ASATaskListScreen>();
 
             // With no endpoint configured nothing is sent, so there is no progress to show.
             bool willSend = network.CanSetLevel;
             if (willSend)
             {
-                taskList.ShowProfileLoading();
+                ShowProfileLoading();
             }
 
             StartCoroutine(
@@ -826,7 +973,7 @@ namespace SaySuomi.Screens
                             // level they started from.
                             if (willSend)
                             {
-                                taskList.ShowProfileError();
+                                ShowProfileError();
                             }
 
                             return;
@@ -835,7 +982,7 @@ namespace SaySuomi.Screens
                         // Reloaded rather than applied locally. The cohort is a different set of
                         // people now, so the rank and the percentile are different numbers, and
                         // only the server knows them.
-                        taskList.LoadProfile();
+                        LoadProfile();
                     }
                 )
             );

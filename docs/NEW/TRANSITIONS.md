@@ -43,11 +43,11 @@ flowchart TD
 - **Hiding:** the outgoing screen is disabled when the animation ends, so its `OnDisable`
   runs up to 250 ms after navigation starts.
 - **Input:** both screens have `blocksRaycasts` off during the animation. A modal only blocks
-  itself, because the dim beneath it already covers everything else.
+  itself, because the dim beneath it already covers everything else except the tab bar.
 - **Interruptions:** any new navigation first snaps the running transition to its end
   state, then proceeds. This covers rapid taps, back presses and network callbacks.
 - **Multi-layer pops:** `PopTo` and `PopToRoot` animate only the top entry and the
-  destination, and `SelectTab` only the screen showing above the tab bar and the new tab.
+  destination, and `SelectTab` only the screen showing and the new tab.
   Everything between them hides instantly.
 - **Heavy screens:** the animation starts one frame after activation, so a screen that
   builds rows in `OnEnable` does not skip the start of the animation.

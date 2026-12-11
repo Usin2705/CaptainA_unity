@@ -161,16 +161,15 @@ what the real one sends:
 
 | Old                           | New                       | Layer    |
 | ----------------------------- | ------------------------- | -------- |
-| `MainPanel`                   | `FreestyleScreen`         | Tab root |
-| `CardDeckPanel`               | `FlashcardsScreen`        | Tab root |
-| `AdvancePanel`                | `AdvancedPracticeScreen`  | Tab root |
-| `ProfilePanel`                | `ProgressScreen`          | Tab root |
+| `MainPanel`                   | `FreestyleScreen`         | Screen   |
+| `CardDeckPanel`               | `FlashcardsScreen`        | Screen   |
+| `AdvancePanel` + `TaskPanel`  | `ASATaskListScreen`       | Tab root |
+| `ProfilePanel`                | `ProgressScreen`          | Screen   |
 | `SuperMemoPanel`              | `FlashcardSessionScreen`  | Screen   |
 | `NumberGamePanel`             | `NumberGameScreen`        | Screen   |
-| `TaskPanel`                   | `ASATaskListScreen`       | Screen   |
 | `ASAPanel`                    | `ASATaskScreen`           | Screen   |
 | `FeedbackPanel`               | `ASAResultsScreen`        | Screen   |
-| `ASAProfilePanel`             | `ASAProfileScreen`        | Screen   |
+| `ASAProfilePanel`             | `ASAProfileScreen`        | Tab root |
 | `DetailScorePanel`            | `ScoreDetailScreen`       | Overlay  |
 | `PhonemePanel`                | `PhonemeScreen`           | Overlay  |
 | `InfoPanel`                   | `InfoScreen`              | Overlay  |
@@ -203,7 +202,7 @@ See [Network responses](NAVIGATION.md#network-responses).
 ## Behaviour changes
 
 - **Back:** one press closes exactly one layer. Today several handlers can fire together.
-- **Tab roots:** back goes to Freestyle, then exits the app. Today it does nothing.
+- **Tab roots:** back goes to Home, then exits the app. Today it does nothing.
 - **New Task:** the old task screen no longer stays active under the task list. As a
   result, `ASATaskScreen.OnEnable` now runs for each task.
 - **Back in the ASA flow:** back now works on the task list and profile, and closes their
@@ -211,7 +210,7 @@ See [Network responses](NAVIGATION.md#network-responses).
 - **Back on results:** returns to the task list. It is ignored today.
 - **Back while recording a task:** stops the recording, and the next press leaves. Today the
   press does nothing.
-- **Popups:** draw above the tab bar with one shared dim. The profile's loading popup, which
+- **Popups:** draw below the tab bar with one shared dim. The profile's loading popup, which
   appeared to draw behind the profile during a level change, now draws above it.
 - **Error banners on the task list:** sit about 75 units lower, matching the profile's.
 - **Spinner:** rotates during a level change, because it now lives on the loading popup.
@@ -220,7 +219,8 @@ See [Network responses](NAVIGATION.md#network-responses).
 - **Re-tapping a tab** on its root does nothing. Today it re-runs the panel's lifecycle.
 - **Hidden screens:** a screen below a `Screen` layer entry is now disabled, so its
   `OnEnable` runs again on return. Today `CardDeckPanel` and others stay active.
-- **Tab bar:** can no longer be tapped through a modal.
+- **Tab bar:** stays usable while a popup is open, and selecting a tab closes the popup. It is
+  blocked only while a popup waits on the server.
 - **First-run popup on Freestyle:** should appear at cold start. Today it appears to be
   hidden by `PopUpManager.Start`.
 - **Back button:** the flashcard session and NumberGame now show one, in the top-left of their

@@ -6,8 +6,8 @@ namespace SaySuomi.Navigation
 {
     /// <summary>
     /// The one dim shared by all modals. Its Image sets how it looks when fully shown, and needs
-    /// Raycast Target on, so that it blocks taps on everything below, including the tab bar, and
-    /// a tap on it goes back.
+    /// Raycast Target on, so that it blocks taps on everything below and a tap on it goes back.
+    /// The tab bar draws above it, so the tab bar stays usable: see Navigator.SelectTab.
     /// </summary>
     [RequireComponent(typeof(Image))]
     public sealed class ModalDim : MonoBehaviour, IPointerClickHandler

@@ -23,8 +23,6 @@ namespace SaySuomi.Screens
 
         private List<GameObject> listItems = new List<GameObject>(); // To store item from scroll list and delete after inactive
 
-        public override bool IsTabRoot => true;
-
         protected override void Bind()
         {
             ButtonWiring.Replace(infoButton, () => Navigator.GetManager().Push<InfoScreen>());

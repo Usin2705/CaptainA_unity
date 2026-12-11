@@ -255,10 +255,18 @@ namespace SaySuomi.Navigation
         /// <summary>Shows a tab root, clearing the stack.</summary>
         public void SelectTab(AppScreen tabRoot)
         {
+            // The tab bar draws above the dim, so a tab can be tapped while a popup is open. One
+            // that cannot be closed is waiting on the server, and its response expects it still
+            // open: the profile's loading popup then calls Back, which on Home quits the app.
+            if (Top is ModalScreen modal && !modal.Dismissible)
+            {
+                return;
+            }
+
             FinishTransition();
 
-            // What shows now slides out. Anything above it covers the tab bar, so it is only
-            // there when code selects a tab, and it closes instantly.
+            // What shows now slides out. Anything above it, such as an overlay or a popup,
+            // closes instantly.
             int floor = FloorIndex();
             AppScreen outgoing = floor >= 0 ? stack[floor] : CurrentTab;
 

@@ -15,29 +15,9 @@ namespace SaySuomi.Screens
         [SerializeField]
         private Button[] taskButtons;
 
-        [SerializeField]
-        private Button backButton;
-
-        [SerializeField]
-        private Button profileButton;
-
         [Tooltip("Drop-down error message, shown through ErrorBanner.")]
         [SerializeField]
         private GameObject errorPopupGO;
-
-        [Header("Profile Loading Modal")]
-        [SerializeField]
-        private LoadingModal profileLoadingModal;
-
-        [SerializeField]
-        private GameObject loadingIconGO;
-
-        [Tooltip("Shown only after the request fails.")]
-        [SerializeField]
-        private GameObject profileLoadingBackButtonGO;
-
-        [SerializeField]
-        private GameObject profileLoadingErrorTextGO;
 
         [Header("Feedback Modal")]
         [SerializeField]
@@ -62,8 +42,6 @@ namespace SaySuomi.Screens
 
         private ModalScreen overallFeedbackModal;
 
-        private LocalizedTextHelper profileErrorHelper;
-
         public override bool IsTabRoot => true;
 
         protected override void Bind()
@@ -72,21 +50,13 @@ namespace SaySuomi.Screens
 
             onboarding.Bind();
 
-            ButtonWiring.Replace(backButton, () => navigator.Back());
             for (int i = 0; i < taskButtons.Length; i++)
             {
                 int task = i;
                 ButtonWiring.Replace(taskButtons[i], () => OpenTask(task));
             }
-            ButtonWiring.Replace(profileButton, LoadProfile);
-            ButtonWiring.Replace(
-                profileLoadingBackButtonGO.GetComponent<Button>(),
-                () => navigator.Back()
-            );
             ButtonWiring.Replace(feedbackSendButton, SendOverallFeedback);
             ButtonWiring.Replace(feedbackBackButton, () => navigator.Back());
-
-            profileLoadingModal.Dismissible = false;
 
             overallFeedbackModal = ModalScreen.Attach(overallFeedbackPopUpGO);
 
@@ -112,12 +82,6 @@ namespace SaySuomi.Screens
             // Stops animated dropdown error message from appearing
             ErrorBanner.Hide(errorPopupGO);
 
-            // Opening the tab is what clears its new-feature dot - the learner has now seen
-            // whatever it was pointing at. Recorded here rather than on the tab button so that
-            // every route in counts, and so the dot cannot be cleared by a tap that does not
-            // actually arrive. TabBar reads this back and hides the dot.
-            NewFeatureBadge.MarkSeen(Const.PREF_SEEN_ADVANCED, Const.VER_MAX_SHOW_ADVANCED);
-
             // Feedback is only asked of learners who can use the tasks.
             if (!onboarding.ShowIfNeeded())
             {
@@ -131,76 +95,6 @@ namespace SaySuomi.Screens
             {
                 InstructionModal.Show(Const.PREF_INS_ADVANCE, Const.INSTRUCTION_ADVANCE);
             }
-        }
-
-        private void OnDestroy()
-        {
-            profileErrorHelper?.ClearText();
-        }
-
-        /// <summary>
-        /// Fetches the profile behind the loading popup, then opens it. Also used by
-        /// ASAProfileScreen to reload after a level change, when it is already open.
-        ///
-        /// Runs on NetworkManager, because this screen is hidden during that reload and a
-        /// disabled object cannot run a coroutine. The modal stops the learner leaving while
-        /// it waits, so nothing can be closed underneath the response.
-        /// </summary>
-        public void LoadProfile()
-        {
-            ShowProfileLoading();
-
-            NetworkManager network = NetworkManager.GetManager();
-
-            network.StartCoroutine(
-                network.ServerPost_profile(
-                    POSTType.ASA_PROFILE,
-                    json =>
-                    {
-                        if (json == null)
-                        {
-                            ShowProfileError();
-                            return;
-                        }
-
-                        Navigator navigator = Navigator.GetManager();
-
-                        profileLoadingModal.Dismissible = true;
-                        navigator.Back();
-
-                        ASAProfileScreen profile = navigator.Get<ASAProfileScreen>();
-                        if (!navigator.IsOpen(profile))
-                        {
-                            navigator.Push<ASAProfileScreen>();
-                        }
-
-                        profile.ShowStats(json);
-                    }
-                )
-            );
-        }
-
-        public void ShowProfileLoading()
-        {
-            profileLoadingModal.Dismissible = false;
-            loadingIconGO.SetActive(true);
-            profileLoadingErrorTextGO.SetActive(false);
-            profileLoadingBackButtonGO.SetActive(false);
-            Navigator.GetManager().Open(profileLoadingModal);
-        }
-
-        /// <summary>Shows the last failed request on the loading popup, with its back button.</summary>
-        public void ShowProfileError()
-        {
-            profileLoadingModal.Dismissible = true;
-            loadingIconGO.SetActive(false);
-            profileLoadingErrorTextGO.SetActive(true);
-            profileLoadingBackButtonGO.SetActive(true);
-
-            profileErrorHelper ??= new LocalizedTextHelper(
-                profileLoadingErrorTextGO.GetComponent<TextMeshProUGUI>()
-            );
-            ServerNotices.Show(profileErrorHelper, NetworkManager.GetManager().lastServerError);
         }
 
         private void SendOverallFeedback()

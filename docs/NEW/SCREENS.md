@@ -4,69 +4,86 @@ Every screen and modal in the app, and how they connect.
 
 ## Screens and overlays
 
-| Class                    | Layer    | Purpose                       |
-| ------------------------ | -------- | ----------------------------- |
-| `FreestyleScreen`        | Tab root | Freestyle pronunciation       |
-| `FlashcardsScreen`       | Tab root | Flashcard deck list           |
-| `ASATaskListScreen`      | Tab root | ASA task list, Advanced tab   |
-| `ProgressScreen`         | Tab root | Phoneme progress              |
-| `FlashcardSessionScreen` | Screen   | A flashcard session           |
-| `NumberGameScreen`       | Screen   | Number game                   |
-| `ASATaskScreen`          | Screen   | One ASA speaking task         |
-| `ASAResultsScreen`       | Screen   | ASA feedback for a task       |
-| `ASAProfileScreen`       | Screen   | ASA level and account         |
-| `ScoreDetailScreen`      | Overlay  | Per-word pronunciation detail |
-| `PhonemeScreen`          | Overlay  | Explanation of one phoneme    |
-| `InfoScreen`             | Overlay  | About the app                 |
+| Class                    | Layer    | Purpose                            |
+| ------------------------ | -------- | ---------------------------------- |
+| `HomeScreen`             | Tab root | Home tab, shown at launch          |
+| `PracticeScreen`         | Tab root | Practice tab                       |
+| `ASATaskListScreen`      | Tab root | ASA task list, Advanced tab        |
+| `ASAProfileScreen`       | Tab root | ASA level and account, Profile tab |
+| `FreestyleScreen`        | Screen   | Freestyle pronunciation            |
+| `FlashcardsScreen`       | Screen   | Flashcard deck list                |
+| `FlashcardSessionScreen` | Screen   | A flashcard session                |
+| `NumberGameScreen`       | Screen   | Number game                        |
+| `ProgressScreen`         | Screen   | Phoneme progress, not opened yet   |
+| `ASATaskScreen`          | Screen   | One ASA speaking task              |
+| `ASAResultsScreen`       | Screen   | ASA feedback for a task            |
+| `ScoreDetailScreen`      | Overlay  | Per-word pronunciation detail      |
+| `PhonemeScreen`          | Overlay  | Explanation of one phoneme         |
+| `InfoScreen`             | Overlay  | About the app                      |
 
 ## Modals
 
-| Modal               | Class                | Opened from        | Back                                                               |
-| ------------------- | -------------------- | ------------------ | ------------------------------------------------------------------ |
-| Instruction         | `InstructionModal`   | Any tab or Phoneme | Closes, not marked as seen                                         |
-| Survey              | `SurveyModal`        | Recording count    | Closes                                                             |
-| Secret              | `SecretModal`        | Info               | Closes                                                             |
-| Consent             | `ASAOnboarding`      | Task list          | Same as Refuse: goes to Home                                       |
-| Background form     | `ASAOnboarding`      | Task list          | Goes to Home, blocked while sending                                |
-| Task loading        | `TaskSendingModal`   | Task               | Blocked until an error                                             |
-| Profile loading     | `LoadingModal`       | Task list, profile | Blocked until an error                                             |
-| Overall feedback    | `ModalScreen.Attach` | Task list          | Closes, counts as declining                                        |
-| Results info        | `ModalScreen.Attach` | Results            | Closes                                                             |
-| Results dimension   | `ModalScreen.Attach` | Results            | Closes                                                             |
-| Results feedback    | `ModalScreen.Attach` | Results            | Closes                                                             |
-| Profile settings    | `ModalScreen.Attach` | Profile            | Closes                                                             |
-| Delete confirmation | `ModalScreen.Attach` | Settings           | Closes, blocked while deleting. After deleting, closes to the list |
-| Profile feedback    | `ModalScreen.Attach` | Profile            | Closes                                                             |
+| Modal                 | Class                | Opened from        | Back                                                         |
+| --------------------- | -------------------- | ------------------ | ------------------------------------------------------------ |
+| Instruction           | `InstructionModal`   | Several screens    | Closes, not marked as seen                                   |
+| Survey                | `SurveyModal`        | Recording count    | Closes                                                       |
+| Secret                | `SecretModal`        | Info               | Closes                                                       |
+| Consent               | `ASAOnboarding`      | Task list          | Same as Refuse: goes to Home                                 |
+| Background form       | `ASAOnboarding`      | Task list          | Goes to Home, blocked while sending                          |
+| Task loading          | `TaskSendingModal`   | Task               | Blocked until an error                                       |
+| Overall feedback      | `ModalScreen.Attach` | Task list          | Closes, counts as declining                                  |
+| Results info          | `ModalScreen.Attach` | Results            | Closes                                                       |
+| Results dimension     | `ModalScreen.Attach` | Results            | Closes                                                       |
+| Results feedback      | `ModalScreen.Attach` | Results            | Closes                                                       |
+| Profile not available | `ModalScreen.Attach` | Profile            | Goes to Home                                                 |
+| Profile loading       | `LoadingModal`       | Profile            | Blocked until an error                                       |
+| Profile settings      | `ModalScreen.Attach` | Profile            | Closes                                                       |
+| Delete confirmation   | `ModalScreen.Attach` | Settings           | Closes, blocked while deleting. After deleting, goes to Home |
+| Profile feedback      | `ModalScreen.Attach` | Profile            | Closes                                                       |
 
+Freestyle, Flashcards, the task list, Progress and Phoneme each open their own instruction.
 Back leaves an instruction unmarked, as closing one by navigation does today, so it shows
 again on the next visit. Only OK marks it as seen.
 
 ## Tabs and general screens
 
-Any tab can be selected from any screen on the `Screen` layer. Overlays and modals cover
-the tab bar, so they must be closed first.
+The tab bar has Home, Practice, Advanced and Profile.
+
+Any tab can be selected from any screen, overlay or popup, and selecting one closes the
+overlays and popups. A popup waiting on the server, such as task or profile loading, blocks the
+tab bar until it can be closed. Back on a tab root goes to Home, and back on Home quits the app.
 
 ```mermaid
 flowchart TD
-    launch(["App launch"]) --> freestyle["Freestyle"]
+    launch(["App launch"]) --> home["Home"]
+    home -- "ASA button" --> asa[["ASA flow, see below"]]
+    home -- "Profile button" --> profile[["Profile, see below"]]
+    advanced(["Advanced tab"]) --> asa
+    profiletab(["Profile tab"]) --> profile
+
+    practice["Practice"] -- "Freestyle button" --> freestyle["Freestyle"]
+    practice -- "Flashcards button" --> flashcards["Flashcards"]
+    practice -- "Number game button" --> numbergame["Number game"]
+    freestyle -- "Back" --> practice
+    flashcards -- "Back" --> practice
+    numbergame -- "Back" --> practice
 
     freestyle -- "Detail button" --> detail["Score detail (overlay)"]
     freestyle -. "Every 50th recording, if survey not done" .-> survey["Survey (modal)"]
 
-    flashcards["Flashcards"] -- "Deck tap or long press" --> session["Flashcard session"]
+    flashcards -- "Deck tap or long press" --> session["Flashcard session"]
     session -- "Back or queue empty" --> flashcards
     session -- "Result text" --> detail
     session -. "Every 200th record, if survey not done" .-> survey
 
     detail -- "Explain button" --> phoneme["Phoneme (overlay)"]
-    progress["Progress"] -- "Phoneme row" --> phoneme
+    progress["Progress, not opened yet"] -- "Phoneme row" --> phoneme
     progress -- "Info button" --> info["Info (overlay)"]
     info -. "Secret button, off in the scene" .-> secret["Secret (modal)"]
-
-    practice["Practice"] -- "Number game button" --> numbergame["Number game"]
-    numbergame -- "Back" --> practice
-    advanced(["Advanced tab"]) --> asa[["ASA flow, see below"]]
 ```
+
+Home's Freestyle, Flashcards and Number game buttons open the same screens over the Practice tab,
+so the tab bar moves to Practice and back returns there, as if they had been opened from Practice.
 
 Back from an overlay or modal returns to whatever opened it, so those arrows are omitted.
 
@@ -87,12 +104,6 @@ flowchart TD
     list -- "Back" --> home
     list -- "Task 1 to 6" --> task["Task"]
     list -. "Automatic after 10 tasks" .-> overall["Overall feedback (modal)"]
-    list -- "Profile button" --> profileloading["Profile loading (modal)"]
-
-    profileloading -- "Request succeeds" --> profile["Profile"]
-    profileloading -- "Back after failure" --> list
-    profile -- "Back" --> list
-    profile -- "Dismiss after account deletion" --> gate
 
     task -- "Back, once any recording has stopped" --> list
     task -- "Send" --> loading["Task loading (modal)"]
@@ -107,17 +118,49 @@ Home rather than revealing the list. Consent missing with the form marked comple
 sheet, and accepting it asks for the form again, because accepting creates a user the server has
 not seen yet.
 
+## Profile
+
+```mermaid
+flowchart TD
+    open(["Profile tab or Home profile button"]) --> gate{"Onboarding state"}
+    gate -- "Either form missing" --> unavailable["Profile not available (modal)"]
+    gate -- "Both complete" --> fresh{"Task sent since the last load?"}
+    fresh -- "Yes, or nothing loaded yet" --> loading["Profile loading (modal)"]
+    fresh -- "No" --> profile["Profile"]
+
+    unavailable -- "Back or dim" --> home["Home"]
+    loading -- "Request succeeds" --> profile
+    loading -- "Back after failure" --> profile
+    profile -- "Advance or Revert" --> loading
+    profile -- "Back" --> home
+    profile -- "Dismiss after account deletion" --> home
+```
+
+The profile is the Profile tab's root and checks the same two forms as the task list each time it
+opens. It does not open the forms itself. With either one missing there is no account to load, so
+only the top panel shows, behind the Profile not available popup, and none of the placeholder values
+do.
+
+Otherwise it fetches the profile only when nothing is stored yet, or when `TasksSent` has changed
+since the last load, because only a new task moves the comparison. Each other visit draws the stored
+response again. A level change always fetches again, and deleting the account drops the stored
+response.
+
 ## Navigator calls
 
-| Situation                | Call                                                                               |
-| ------------------------ | ---------------------------------------------------------------------------------- |
-| Tab button               | `SelectTab(tabRoot)`                                                               |
-| Open a deck              | `Push<FlashcardSessionScreen>()`                                                   |
-| Session queue empty      | `PopTo<FlashcardsScreen>()`                                                        |
-| Open a task              | `Push<ASATaskScreen>().DisplayTask(task)`                                          |
-| Open results             | `Push<ASAResultsScreen>()`                                                         |
-| New Task                 | `PopTo<ASATaskListScreen>()`                                                       |
-| Back on results          | `HandleBack` calls `PopTo<ASATaskListScreen>()`                                    |
-| Profile request succeeds | `Back()` closes the loading popup, then `Push<ASAProfileScreen>()` and `ShowStats` |
-| Account deleted          | `PopToRoot()`                                                                      |
-| Survey due               | `Open<SurveyModal>()`                                                              |
+| Situation                    | Call                                                |
+| ---------------------------- | --------------------------------------------------- |
+| Tab button                   | `SelectTab(tabRoot)`                                |
+| Home ASA or profile button   | `SelectTab(Get<T>())`                               |
+| Practice button              | `Push<T>()`                                         |
+| Home practice button         | `PushOnTab<T>(Get<PracticeScreen>())`               |
+| Open a deck                  | `Push<FlashcardSessionScreen>()`                    |
+| Session queue empty          | `PopTo<FlashcardsScreen>()`                         |
+| Open a task                  | `Push<ASATaskScreen>().DisplayTask(task)`           |
+| Open results                 | `Push<ASAResultsScreen>()`                          |
+| New Task                     | `PopTo<ASATaskListScreen>()`                        |
+| Back on results              | `HandleBack` calls `PopTo<ASATaskListScreen>()`     |
+| Profile request succeeds     | `Back()` closes the loading popup, then `ShowStats` |
+| Profile not available closes | `SelectTab(Get<HomeScreen>())`                      |
+| Account deleted              | `SelectTab(Get<HomeScreen>())`                      |
+| Survey due                   | `Open<SurveyModal>()`                               |

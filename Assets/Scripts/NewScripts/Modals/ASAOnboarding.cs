@@ -76,6 +76,9 @@ namespace SaySuomi.Modals
 
         private static bool HasSentForm => PlayerPrefs.GetInt("BackgroundFormCompleted", 0) == 1;
 
+        /// <summary>True once both forms are done, so the learner has an account on the server.</summary>
+        public static bool IsComplete => HasConsent && HasSentForm;
+
         /// <summary>
         /// Wires the forms. ASATaskListScreen calls this from its own Bind, because Navigator
         /// only sets up screens.

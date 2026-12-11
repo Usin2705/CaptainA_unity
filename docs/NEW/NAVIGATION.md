@@ -21,7 +21,7 @@ classes below are in `SaySuomi.Navigation`, apart from `LoadingModal`, which is 
 | `LoadingModal`      | `ModalScreen` for popups waiting on the server. Spins `LoadingIcon`.            |
 | `ModalHost`         | Presents modals: the shared dim and the modal animations.                       |
 | `ScreenTransitions` | The animation curves and durations, and the runner that plays them.             |
-| `TabBar`            | Tab buttons, icons and the new-feature dot. Follows `TabChanged`.               |
+| `TabBar`            | Tab buttons and icons. Follows `TabChanged`.                                    |
 | `ErrorBanner`       | Shows and hides the drop-down error messages.                                   |
 | `ButtonWiring`      | Connects buttons in code and switches off their Inspector entries.              |
 | `ScreenBackButton`  | Adds a back button to screens that have none. See [Back](#back).                |
@@ -29,13 +29,14 @@ classes below are in `SaySuomi.Navigation`, apart from `LoadingModal`, which is 
 ## Layers
 
 Each screen declares its layer in code by overriding `Layer`. Draw order comes from sibling
-order under the root Canvas, so a higher layer always covers a lower one.
+order under the root Canvas, so a higher layer always covers a lower one. The tab bar draws above
+every layer, so it is never covered: see [Tabs](#tabs).
 
-| Layer     | Examples                     | The screen below                                  | Covers the tab bar |
-| --------- | ---------------------------- | ------------------------------------------------- | ------------------ |
-| `Screen`  | Task list, flashcard session | Hidden, and refreshed by its `OnEnable` on return | No                 |
-| `Overlay` | Score detail, phoneme, info  | Stays active, so its state stays in place         | Yes                |
-| Modal     | Survey, consent, loading     | Stays active, behind the shared dim               | Yes                |
+| Layer     | Examples                     | The screen below                                  |
+| --------- | ---------------------------- | ------------------------------------------------- |
+| `Screen`  | Task list, flashcard session | Hidden, and refreshed by its `OnEnable` on return |
+| `Overlay` | Score detail, phoneme, info  | Stays active, so its state stays in place         |
+| Modal     | Survey, consent, loading     | Stays active, behind the shared dim               |
 
 Screens are hidden with `SetActive`, not by disabling their Canvas. They rely on
 `OnEnable` and `OnDisable` to load data, cancel recordings and remove listeners.
@@ -134,9 +135,9 @@ flowchart TD
     handled -- Yes --> consumed["Stop: the screen handled it"]
     handled -- No --> root{"Is the top entry a tab root?"}
     root -- No --> pop["Pop the top entry"]
-    root -- Yes --> freestyle{"Is the tab Freestyle?"}
-    freestyle -- No --> select["Select the Freestyle tab"]
-    freestyle -- Yes --> quit["Application.Quit"]
+    root -- Yes --> home{"Is the tab Home?"}
+    home -- No --> select["Select the Home tab"]
+    home -- Yes --> quit["Application.Quit"]
 ```
 
 Override `HandleBack` only when a screen must do something other than close. For example,
@@ -154,7 +155,14 @@ session and NumberGame use this.
 ## Tabs
 
 `SelectTab` clears the stack, then shows the chosen tab root. Returning to a tab therefore
-always lands on its root. Selecting the tab whose root is already showing does nothing.
+always lands on its root. Selecting the tab whose root is already showing only closes what is
+open above it.
+
+The tab bar draws above everything, the dim included, so a tab can be tapped while an overlay or
+popup is open, and selecting it closes them. Popups closed this way skip `OnBack` and `OnDiscard`.
+`SelectTab` does nothing while the top popup is not dismissible, because that popup is waiting on
+the server and the response expects it to still be open. The profile's loading popup, for example,
+calls `Back` to close itself, which with nothing open on Home would quit the app.
 
 The new tab slides in from the side its button is on, so `TabBar` passes its tab order to
 `Navigator`. Selecting the current tab from a screen above its root slides back to the root.
@@ -167,7 +175,7 @@ when that tab is already current, or when the screen is an overlay, because both
 root showing.
 
 `TabBar` updates from `TabChanged` rather than from its own button clicks, so its icons
-stay correct when back selects Freestyle.
+stay correct when back selects Home.
 
 ## Modals
 
@@ -176,10 +184,11 @@ place. `ModalHost`, which `Navigator` adds to its own object, only handles how t
 presented:
 
 - It puts the newest modal on top, then keeps the scene's one `ModalDim` directly below that
-  modal. The dim blocks input to everything beneath it, including the tab bar.
+  modal. The dim blocks input to everything beneath it. The tab bar draws above it, so it stays
+  usable: see [Tabs](#tabs).
 - It runs the modal open and close animations.
 
-Every popup lives under `Canvas/Modals`, which draws after the tab bar and everything else. A
+Every popup lives under `Canvas/Modals`, which draws after everything except the tab bar. A
 screen that opens one holds a reference to it, so a popup can be used from any screen.
 
 A tap on the dim counts as back, so it follows the same rules: a non-dismissible modal ignores it,
@@ -191,7 +200,8 @@ back on the screen below, which quits the app on the home tab. A modal's panel n
 `ModalScreen.OnDiscard` clears a popup's form when back closes it, and records a decline where the
 popup counts one. A tap on the dim skips it while
 any input field in the popup has text, so what was typed is still there when the popup next opens.
-The popup's own back button and the back key still discard. `ASAResultsScreen` also clears its form
+The popup's own back button and the back key still discard. Selecting a tab closes a popup without
+discarding. `ASAResultsScreen` also clears its form
 when it opens, because a comment kept from one result must not be sent with the next.
 
 `ModalScreen.OnBack` runs whenever back closes a popup, including from its own back button if
@@ -208,15 +218,15 @@ shows an error, so back can leave a failed request but not one in progress.
 
 `Navigator` creates itself with `[RuntimeInitializeOnLoadMethod]`, as `UserEventManager`
 does, and finds every `AppScreen` in the scene, including inactive ones. It calls `Bind` on each
-one, then hides the other tab roots and shows Freestyle with no animation.
+one, then hides the other tab roots and shows Home with no animation.
 
 Because of this, an unassigned field appears in the Console in every Play session, even for a
 screen that is never opened. If a screen's `Bind` fails, the rest are still set up and all failures are
 logged together, and the app still opens.
 
-Leave tab roots other than Freestyle inactive in the scene. `Navigator` runs after scene
-objects are enabled, so an active root's `OnEnable` would already have run. For Advanced,
-that clears the new-feature dot at launch.
+Leave tab roots other than Home inactive in the scene. `Navigator` runs after scene
+objects are enabled, so an active root's `OnEnable` would already have run. For Advanced and
+Profile, that would try to open their popups before `Navigator` exists.
 
 The old `PopUpManager` must not be in the scene, because its `Start` would hide the instruction
 popup while it is open.
@@ -245,9 +255,9 @@ then updates its own UI and decides where to go.
 | `ServerPost`            | `bool`                   | `lastError`                  | Freestyle, flashcard session           |
 | `NumberGamePost`        | `bool`                   | `lastError`                  | `NumberGameScreen`                     |
 | `ServerPost_ASA`        | `bool`                   | `lastServerError`            | `ASATaskScreen`                        |
-| `ServerPost_profile`    | Response JSON, or `null` | `lastServerError`            | `ASATaskListScreen`                    |
+| `ServerPost_profile`    | Response JSON, or `null` | `lastServerError`            | `ASAProfileScreen`                     |
 | `ServerPost_setLevel`   | `bool`                   | `lastServerError`            | `ASAProfileScreen`                     |
-| `ServerPost_guid`       | `bool`                   | `lastError`, `lastErrorType` | `AdvancedPracticeScreen`               |
+| `ServerPost_guid`       | `bool`                   | `lastError`, `lastErrorType` | `ASAOnboarding`                        |
 | `ServerPost_deleteUser` | `bool`                   | `DataConfirmedDeleted`       | `ASAProfileScreen`                     |
 | `ServerPost_feedback`   | `bool`, optional         | `lastError`                  | Task list, profile, `FeedbackAutoSend` |
 

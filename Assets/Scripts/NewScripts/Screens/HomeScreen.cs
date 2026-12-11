@@ -12,7 +12,7 @@ namespace SaySuomi.Screens
 
         protected override void Bind()
         {
-            Wire(Content + "ProfileButton", OpenTab<ProfileScreen>);
+            Wire(Content + "ProfileButton", OpenTab<ASAProfileScreen>);
             Wire(Features + "ASAFeature/Button", OpenTab<ASATaskListScreen>);
             Wire(Features + "FreestyleFeature/Button", () => OpenInPractice<FreestyleScreen>());
             Wire(Features + "FlashcardsFeature/Button", () => OpenInPractice<FlashcardsScreen>());
