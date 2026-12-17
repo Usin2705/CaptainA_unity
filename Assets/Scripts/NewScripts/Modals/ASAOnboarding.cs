@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using SaySuomi.Managers;
 using SaySuomi.Navigation;
@@ -17,6 +18,9 @@ namespace SaySuomi.Modals
     /// </summary>
     public class ASAOnboarding : MonoBehaviour
     {
+        // Consent not followed by the background form within this time is asked for again.
+        private static readonly TimeSpan ConsentLifetime = TimeSpan.FromHours(72);
+
         [Header("Consent Modal")]
         [SerializeField]
         private GameObject consentPopUpGO;
@@ -113,6 +117,8 @@ namespace SaySuomi.Modals
         /// <summary>Opens the form the learner still owes. Returns false once both are done.</summary>
         public bool ShowIfNeeded()
         {
+            ResetExpiredConsent();
+
             if (!HasConsent)
             {
                 ResetConsentSheet();
@@ -127,6 +133,38 @@ namespace SaySuomi.Modals
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// Forgets a consent given 72 hours ago or more if the background form was never sent.
+        /// The guid made with it goes too, as the server has not seen it yet. Returns true if
+        /// the consent was reset.
+        /// </summary>
+        private static bool ResetExpiredConsent()
+        {
+            if (!HasConsent || HasSentForm || !IsConsentExpired())
+            {
+                return false;
+            }
+
+            Debug.Log("Onboarding: consent expired before the background form was sent.");
+            NetworkManager.ClearLocalASAData();
+            return true;
+        }
+
+        private static bool IsConsentExpired()
+        {
+            bool hasTime = DateTime.TryParse(
+                PlayerPrefs.GetString("ConsentTimestamp", ""),
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.RoundtripKind,
+                out DateTime givenAt
+            );
+
+            // Without a readable time there is no telling how old the consent is. Duration
+            // ignores the sign, so a clock that was set wrong cannot keep it valid for years.
+            return !hasTime
+                || (DateTime.UtcNow - givenAt.ToUniversalTime()).Duration() >= ConsentLifetime;
         }
 
         // The task list is only for learners who have done both forms, so closing one
@@ -189,6 +227,15 @@ namespace SaySuomi.Modals
 
         private void GetUserInput()
         {
+            // The form can stay open in the background past the limit. The answers are kept, so
+            // the learner only has to accept again and send.
+            if (ResetExpiredConsent())
+            {
+                Navigator.GetManager().PopToRoot();
+                ShowIfNeeded();
+                return;
+            }
+
             // Set all relevant values for the user based on filled background form
             bool isValid = ValidateInformation();
             if (!isValid)

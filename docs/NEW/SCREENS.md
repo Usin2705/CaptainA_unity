@@ -92,7 +92,7 @@ Back from an overlay or modal returns to whatever opened it, so those arrows are
 ```mermaid
 flowchart TD
     open(["Advanced tab or Home ASA button"]) --> gate{"Onboarding state"}
-    gate -- "No consent" --> consent["Consent (modal)"]
+    gate -- "No consent, or expired" --> consent["Consent (modal)"]
     gate -- "Consent, no form" --> form["Background form (modal)"]
     gate -- "Both complete" --> list["Task list"]
 
@@ -117,6 +117,10 @@ opens, so the tasks are never usable before both are done. Closing either form u
 Home rather than revealing the list. Consent missing with the form marked complete opens the consent
 sheet, and accepting it asks for the form again, because accepting creates a user the server has
 not seen yet.
+
+Consent expires if the background form is not sent within 72 hours. It is checked when the task list
+opens and when the form is sent. An expired consent is cleared with its guid, and the consent sheet
+opens again. Once the form has been sent, consent does not expire.
 
 ## Profile
 
