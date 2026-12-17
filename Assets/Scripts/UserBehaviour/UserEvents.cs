@@ -23,8 +23,8 @@ namespace SaySuomi.UserBehaviour
     {
         /// <summary>
         /// Raised when the learner returns after 30 s or more in the background during a session.
-        /// The old session has ended and a new one has started on the task list, so the UI
-        /// should close any task screen and show the task list.
+        /// The session has ended and no new one has started, so the UI should leave the
+        /// assessment, or start a session itself if it stays.
         /// </summary>
         public static event Action? SessionTimedOut;
 

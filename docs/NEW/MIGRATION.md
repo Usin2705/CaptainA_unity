@@ -191,10 +191,10 @@ code calls `NetworkManager`, and the copies must call the new one.
 The copy's Inspector fields, UI types and screen references are gone, and the screens took
 over that work. The new supporting classes are:
 
-| Class                | Role                                                                   |
-| -------------------- | ---------------------------------------------------------------------- |
-| `ServerError`        | Status code and server wording from a failed request                   |
-| `ServerNotices`      | Localized request text, defined in code from the same table entries    |
+| Class                | Role                                                                           |
+| -------------------- | ------------------------------------------------------------------------------ |
+| `ServerError`        | Status code and server wording from a failed request                           |
+| `ServerNotices`      | Localized request text, defined in code from the same table entries            |
 | `BackgroundFormData` | Moved out of `AdvancedPracticeScreen` so `NetworkManager` needs no screen type |
 
 See [Network responses](NAVIGATION.md#network-responses).

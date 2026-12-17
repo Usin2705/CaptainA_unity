@@ -2,6 +2,7 @@ using System.Linq;
 using SaySuomi.Managers;
 using SaySuomi.Modals;
 using SaySuomi.Navigation;
+using SaySuomi.UserBehaviour;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -48,7 +49,12 @@ namespace SaySuomi.Screens
         {
             Navigator navigator = Navigator.GetManager();
 
-            onboarding.Bind();
+            // A first-time learner has no account until the form is sent, and the task list is
+            // already open under it then, so OnEnable does not run again.
+            onboarding.Bind(StartTracking);
+
+            // Here rather than in OnEnable, because a task covering the task list disables it.
+            UserEvents.SessionTimedOut += ShowHomeAfterTimeout;
 
             for (int i = 0; i < taskButtons.Length; i++)
             {
@@ -85,6 +91,8 @@ namespace SaySuomi.Screens
             // Feedback is only asked of learners who can use the tasks.
             if (!onboarding.ShowIfNeeded())
             {
+                StartTracking();
+
                 Debug.Log(PlayerPrefs.GetInt("TasksSent"));
                 // Ask general feedback if number of completed tasks so far is a multiple of 5
                 OverallFeedback();
@@ -95,6 +103,17 @@ namespace SaySuomi.Screens
             {
                 InstructionModal.Show(Const.PREF_INS_ADVANCE, Const.INSTRUCTION_ADVANCE);
             }
+        }
+
+        // Also runs while a task or results cover the task list, which then counts as closed.
+        private void OnDisable()
+        {
+            UserEvents.PanelClosed<TaskSelectionPanelToggled>();
+        }
+
+        private void OnDestroy()
+        {
+            UserEvents.SessionTimedOut -= ShowHomeAfterTimeout;
         }
 
         private void SendOverallFeedback()
@@ -142,6 +161,24 @@ namespace SaySuomi.Screens
                 PlayerPrefs.GetInt("TasksSent", 0)
             );
             PlayerPrefs.Save();
+        }
+
+        private void StartTracking()
+        {
+            ASASession.Start();
+            UserEvents.PanelOpened(new TaskSelectionPanelToggled());
+        }
+
+        /// <summary>
+        /// The session timed out in the background, so the learner goes to Home, and the next
+        /// visit to the task list or profile starts a new one. This closes whatever is open,
+        /// including a task that was recording. A popup waiting on the server stays, because
+        /// SelectTab does not close those.
+        /// </summary>
+        private static void ShowHomeAfterTimeout()
+        {
+            Navigator navigator = Navigator.GetManager();
+            navigator.SelectTab(navigator.Get<HomeScreen>());
         }
 
         // The task buttons differ only by index.

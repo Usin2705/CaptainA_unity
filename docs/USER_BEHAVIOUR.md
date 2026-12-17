@@ -180,7 +180,8 @@ flowchart TD
 - **Results ids:** the feedback panel and its popups read `task_id` and `assessment_id` from
   `asrResultASA`, the result on screen.
 - **Timeout:** `AdvancePanel` subscribes to `UserEvents.SessionTimedOut` in `OnEnable` and
-  unsubscribes in `OnDisable`. The handler switches off the current task (`ASAPanelGO`),
+  unsubscribes in `OnDisable`. The manager only ends the old session, so the handler starts the
+  new one and reports the task list as open. It then switches off the current task (`ASAPanelGO`),
   results (`feedbackPanelGO`), the assessment loading popup (`loadingPopUpGO`) and the
   profile, then switches on the task list (`taskPanelGO`). `ASAPanel.OnDisable` cancels a
   recording in progress. The task, results and profile screens each have their own dim panel

@@ -1,6 +1,7 @@
 using System.Linq;
 using SaySuomi.Managers;
 using SaySuomi.Navigation;
+using SaySuomi.UserBehaviour;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Analytics;
@@ -189,6 +190,8 @@ namespace SaySuomi.Screens
 
         private int currentPopupOpen = -1;
 
+        private int ResultTaskId => networkManager.asrResultASA.task_id;
+
         protected override void Bind()
         {
             networkManager = NetworkManager.GetManager();
@@ -252,10 +255,26 @@ namespace SaySuomi.Screens
                 understandingFeedbackTextGO,
                 understandingRatingOptions
             );
+
+            // The popup index is the score order, which ScoreDimension follows.
+            PanelEventWatcher.Attach(infoPopupGO, () => new InfoModalToggled(ResultTaskId));
+            PanelEventWatcher.Attach(
+                popupPanelGO,
+                () => new DimensionModalToggled(ResultTaskId, (ScoreDimension)currentPopupOpen)
+            );
+            ScrollDepthReporter.Attach(
+                GetComponentInChildren<ScrollRect>(true),
+                depth => UserEvents.Track(new FeedbackPanelScrolled(depth, ResultTaskId))
+            );
         }
 
         private void OnEnable()
         {
+            // First, so the results open before the info popup that can appear on top of them.
+            UserEvents.PanelOpened(
+                new FeedbackPanelToggled(ResultTaskId, networkManager.asrResultASA.assessment_id)
+            );
+
             // Clear last result's notice before anything else runs. The real call is ~200
             // lines below, after the button wiring and the score read, and anything that
             // throws in between would leave the previous warning on screen - so a learner who
@@ -383,6 +402,8 @@ namespace SaySuomi.Screens
 
         private void OnDisable()
         {
+            UserEvents.PanelClosed<FeedbackPanelToggled>();
+
             // Clear up listeners
             popupTitleTextHelper?.ClearText();
             popupTextHelper?.ClearText();

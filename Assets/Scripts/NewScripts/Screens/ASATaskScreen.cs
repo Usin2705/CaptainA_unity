@@ -4,6 +4,7 @@ using System.Runtime.Serialization.Formatters;
 using SaySuomi.Managers;
 using SaySuomi.Modals;
 using SaySuomi.Navigation;
+using SaySuomi.UserBehaviour;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Localization;
@@ -140,7 +141,16 @@ namespace SaySuomi.Screens
             Navigator navigator = Navigator.GetManager();
 
             ButtonWiring.Replace(recordButtonGO.GetComponent<Button>(), OnRecordButtonClicked);
-            ButtonWiring.Replace(pauseButtonGO.GetComponent<Button>(), StopRecord);
+            ButtonWiring.Replace(
+                pauseButtonGO.GetComponent<Button>(),
+                () =>
+                {
+                    // Here rather than in StopRecord: the timer and back also call it, and only
+                    // taps count.
+                    TrackMicButton(MicButton.Stop);
+                    StopRecord();
+                }
+            );
             ButtonWiring.Replace(sendButtonGO.GetComponent<Button>(), OnSendButtonClicked);
             ButtonWiring.Replace(replayButtonGO.GetComponent<Button>(), OnReplayButtonClicked);
             ButtonWiring.Replace(
@@ -162,6 +172,10 @@ namespace SaySuomi.Screens
                 ratingOptions.SetAllTogglesOff();
                 feedbackTextGO.text = "";
             };
+            PanelEventWatcher.Attach(
+                loadingModal.gameObject,
+                () => new LoadingModalToggled(CurrentServerTaskId)
+            );
 
             // Each emoji now posts the moment it is tapped, so a learner who rates the result
             // and then quits, or backs out to redo the task, is still counted. Results keeps
@@ -208,8 +222,11 @@ namespace SaySuomi.Screens
             }
         }
 
+        // Also runs when results cover this screen, so the task counts as closed from then.
         private void OnDisable()
         {
+            UserEvents.PanelClosed<TaskPanelToggled>();
+
             taskTextHelper?.ClearText();
 
             // Already destroyed when this runs because the app is quitting.
@@ -271,10 +288,15 @@ namespace SaySuomi.Screens
                 textRect.anchoredPosition.x,
                 task.taskImage != null ? taskTextPosYWithImage.Value : taskTextPosYWithoutImage
             );
+
+            // Here rather than in OnEnable, which runs before the task is known.
+            UserEvents.PanelOpened(new TaskPanelToggled(CurrentServerTaskId));
         }
 
         public void OnRecordButtonClicked()
         {
+            TrackMicButton(MicButton.Record);
+
             // Stop stays dead until the microphone is genuinely open. It used to be re-enabled
             // by a 0.3s timer running alongside AudioManager's own 0.3s startup delay, so the
             // two finished together and a quick tap could land Microphone.End() before the
@@ -340,6 +362,8 @@ namespace SaySuomi.Screens
 
         public void OnReplayButtonClicked()
         {
+            TrackMicButton(MicButton.Replay);
+
             // Retrieve audio and set the relevant variables for playing the animation
             recording = AudioManager.GetManager().GetReplayClip();
             currentTime = recording.length;
@@ -418,6 +442,11 @@ namespace SaySuomi.Screens
                     comment_self_rating
                 );
             }
+        }
+
+        private void TrackMicButton(MicButton button)
+        {
+            UserEvents.Track(new MicButtonClicked(button, CurrentServerTaskId));
         }
 
         private void StartTimer()

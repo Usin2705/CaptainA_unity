@@ -23,23 +23,23 @@ Every screen and modal in the app, and how they connect.
 
 ## Modals
 
-| Modal                 | Class                | Opened from        | Back                                                         |
-| --------------------- | -------------------- | ------------------ | ------------------------------------------------------------ |
-| Instruction           | `InstructionModal`   | Several screens    | Closes, not marked as seen                                   |
-| Survey                | `SurveyModal`        | Recording count    | Closes                                                       |
-| Secret                | `SecretModal`        | Info               | Closes                                                       |
-| Consent               | `ASAOnboarding`      | Task list          | Same as Refuse: goes to Home                                 |
-| Background form       | `ASAOnboarding`      | Task list          | Goes to Home, blocked while sending                          |
-| Task loading          | `TaskSendingModal`   | Task               | Blocked until an error                                       |
-| Overall feedback      | `ModalScreen.Attach` | Task list          | Closes, counts as declining                                  |
-| Results info          | `ModalScreen.Attach` | Results            | Closes                                                       |
-| Results dimension     | `ModalScreen.Attach` | Results            | Closes                                                       |
-| Results feedback      | `ModalScreen.Attach` | Results            | Closes                                                       |
-| Profile not available | `ModalScreen.Attach` | Profile            | Goes to Home                                                 |
-| Profile loading       | `LoadingModal`       | Profile            | Blocked until an error                                       |
-| Profile settings      | `ModalScreen.Attach` | Profile            | Closes                                                       |
-| Delete confirmation   | `ModalScreen.Attach` | Settings           | Closes, blocked while deleting. After deleting, goes to Home |
-| Profile feedback      | `ModalScreen.Attach` | Profile            | Closes                                                       |
+| Modal                 | Class                | Opened from     | Back                                                         |
+| --------------------- | -------------------- | --------------- | ------------------------------------------------------------ |
+| Instruction           | `InstructionModal`   | Several screens | Closes, not marked as seen                                   |
+| Survey                | `SurveyModal`        | Recording count | Closes                                                       |
+| Secret                | `SecretModal`        | Info            | Closes                                                       |
+| Consent               | `ASAOnboarding`      | Task list       | Same as Refuse: goes to Home                                 |
+| Background form       | `ASAOnboarding`      | Task list       | Goes to Home, blocked while sending                          |
+| Task loading          | `TaskSendingModal`   | Task            | Blocked until an error                                       |
+| Overall feedback      | `ModalScreen.Attach` | Task list       | Closes, counts as declining                                  |
+| Results info          | `ModalScreen.Attach` | Results         | Closes                                                       |
+| Results dimension     | `ModalScreen.Attach` | Results         | Closes                                                       |
+| Results feedback      | `ModalScreen.Attach` | Results         | Closes                                                       |
+| Profile not available | `ModalScreen.Attach` | Profile         | Goes to Home                                                 |
+| Profile loading       | `LoadingModal`       | Profile         | Blocked until an error                                       |
+| Profile settings      | `ModalScreen.Attach` | Profile         | Closes                                                       |
+| Delete confirmation   | `ModalScreen.Attach` | Settings        | Closes, blocked while deleting. After deleting, goes to Home |
+| Profile feedback      | `ModalScreen.Attach` | Profile         | Closes                                                       |
 
 Freestyle, Flashcards, the task list, Progress and Phoneme each open their own instruction.
 Back leaves an instruction unmarked, as closing one by navigation does today, so it shows

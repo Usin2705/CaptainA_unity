@@ -229,6 +229,11 @@ namespace SaySuomi.Legacy
 
         private void ShowTaskListAfterTimeout()
         {
+            // The manager only ends the old session, so the new one starts here. The task list
+            // is reported too, because its OnEnable does not run again if it is already showing.
+            UserEvents.StartSession();
+            UserEvents.PanelOpened(new TaskSelectionPanelToggled());
+
             ASAPanelGO.SetActive(false);
             feedbackPanelGO.SetActive(false);
             loadingPopUpGO.SetActive(false);

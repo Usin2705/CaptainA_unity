@@ -82,8 +82,8 @@ namespace SaySuomi.UserBehaviour
         /// <summary>
         /// Called with true when the app goes to the background, false when it returns.
         /// No code runs in the background, so the timeout is checked on return. The session then
-        /// ends at the time the app was left, and a new session (with a new id) starts on the
-        /// task list. <see cref="UserEvents.SessionTimedOut"/> tells the UI to show it.
+        /// ends at the time the app was left, and <see cref="UserEvents.SessionTimedOut"/> tells
+        /// the UI to leave the assessment. No new session starts here.
         /// </summary>
         void OnApplicationPause(bool paused)
         {
@@ -110,11 +110,6 @@ namespace SaySuomi.UserBehaviour
             }
 
             EndSession(QuitReason.Timeout, leftAt);
-            StartSession();
-
-            // Opened here as well as by the UI: if the task list is already showing, its
-            // OnEnable does not run again.
-            OpenPanel(new TaskSelectionPanelToggled());
             UserEvents.OnSessionTimedOut();
         }
 

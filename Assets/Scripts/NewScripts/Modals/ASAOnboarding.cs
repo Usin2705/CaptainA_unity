@@ -72,6 +72,8 @@ namespace SaySuomi.Modals
         private ModalScreen consentModal;
         private ModalScreen backgroundModal;
 
+        private Action onCompleted;
+
         private static bool HasConsent => PlayerPrefs.GetInt("ConsentGiven", 0) == 1;
 
         private static bool HasSentForm => PlayerPrefs.GetInt("BackgroundFormCompleted", 0) == 1;
@@ -83,9 +85,11 @@ namespace SaySuomi.Modals
         /// Wires the forms. ASATaskListScreen calls this from its own Bind, because Navigator
         /// only sets up screens.
         /// </summary>
-        public void Bind()
+        /// <param name="completed">Called once the server confirms the background form.</param>
+        public void Bind(Action completed)
         {
             MissingReferences.Report(this);
+            onCompleted = completed;
 
             ButtonWiring.Replace(acceptButton, AcceptConsent);
             ButtonWiring.Replace(refuseButton, () => Navigator.GetManager().Back());
@@ -272,6 +276,7 @@ namespace SaySuomi.Modals
                             // Only now is the user real on the server.
                             PlayerPrefs.SetInt("BackgroundFormCompleted", 1);
                             PlayerPrefs.Save();
+                            onCompleted?.Invoke();
 
                             // The task list is already open underneath.
                             Navigator.GetManager().Back();

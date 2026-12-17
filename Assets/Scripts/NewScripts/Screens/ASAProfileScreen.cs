@@ -5,6 +5,7 @@ using System.Linq;
 using SaySuomi.Managers;
 using SaySuomi.Modals;
 using SaySuomi.Navigation;
+using SaySuomi.UserBehaviour;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Localization;
@@ -329,6 +330,11 @@ namespace SaySuomi.Screens
                 comparisonRatingOptions.SetAllTogglesOff();
                 comparisonFeedbackTextGO.text = "";
             };
+
+            ScrollDepthReporter.Attach(
+                GetComponent<ScrollRect>(),
+                depth => UserEvents.Track(new ProfilePanelScrolled(depth))
+            );
         }
 
         private void OnEnable()
@@ -345,6 +351,10 @@ namespace SaySuomi.Screens
                 Navigator.GetManager().Open(onboardingNeededModal);
                 return;
             }
+
+            // The profile is an ASA tab of its own, so it can start the session.
+            ASASession.Start();
+            UserEvents.PanelOpened(new ProfilePanelToggled());
 
             guid = PlayerPrefs.GetString("UserGuid");
             guidTextGO.text = guid;
@@ -378,6 +388,8 @@ namespace SaySuomi.Screens
 
         private void OnDisable()
         {
+            UserEvents.PanelClosed<ProfilePanelToggled>();
+
             deleteStatusHelper?.ClearText();
             levelDescriptionHelper?.ClearText();
             rankPercentHelper?.ClearText();

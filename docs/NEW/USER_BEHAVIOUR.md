@@ -4,18 +4,18 @@ How the Unity client records what learners do in the Automatic Speaking Assessme
 and sends it to the server. Server contract: dta-server `docs/USER_EVENTS.md` and
 `app/models/events.py`.
 
-Status: first draft. The system is in `Assets/Scripts/UserBehaviour/`, in the
-`SaySuomi.UserBehaviour` namespace, but is not yet
-called from the ASA screens (see [Wiring](#wiring)). This copy describes the wiring for the
-new [navigation system](NAVIGATION.md), and replaces `docs/USER_BEHAVIOUR.md` at cutover.
+Status: wired into the ASA screens (see [Wiring](#wiring)). The system is in
+`Assets/Scripts/UserBehaviour/`, in the `SaySuomi.UserBehaviour` namespace. This copy describes
+the wiring for the new [navigation system](NAVIGATION.md), and replaces `docs/USER_BEHAVIOUR.md`
+at cutover.
 
 ## How it works
 
-1. **Session.** Events are only recorded inside an ASA session. It starts when the learner
-   taps **Automatic Speaking Assessment** (`StartSession()` sends `asa_session_started`
-   with a new `asa_session_id`) and ends only when they quit: leaving the assessment
-   (`EndSession()`), closing the app, or 30 s or more in the background (after which a new
-   session starts on the task list). Ending closes any open
+1. **Session.** Events are only recorded inside an ASA session. It starts when an onboarded
+   learner opens the task list or profile tab (`StartSession()` sends `asa_session_started`
+   with a new `asa_session_id`) and ends only when they quit: selecting a tab outside the
+   assessment (`EndSession()`), closing the app, or 30 s or more in the background (after which
+   the learner is returned to Home). Ending closes any open
    panels, then sends `asa_session_ended`. Outside a session every call does nothing.
 2. **Record.** Each event is checked against the server's rules (ids ≥ 1, depth 0–1, and
    a dimension in range, since it is cast from a popup index). Invalid ones are logged
@@ -72,15 +72,15 @@ To add an event: copy the closest struct in `UserEventModels.cs`, change `Name`,
 
 ## Lifecycle on a phone
 
-| Situation                        | What happens                                                                                                                                                               |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| App goes to background           | Time it was left saved; queued events sent.                                                                                                                                |
-| Back in under 30 s               | Same session continues.                                                                                                                                                    |
-| Back after 30 s or more          | Session ends as `timeout` at the time it was left. A new session (new `asa_session_id`) starts on the task list, and `UserEvents.SessionTimedOut` tells the UI to show it. |
-| App killed in background / crash | Next launch ends that session as `timeout` at last-seen time.                                                                                                              |
-| App quits normally               | Session ends as `quit`.                                                                                                                                                    |
-| Account deleted                  | `UserEvents.Forget()` drops the session and queue unsent.                                                                                                                  |
-| Offline                          | Events stay queued; max 200 on device, oldest dropped first.                                                                                                               |
+| Situation                        | What happens                                                                                                                                                                    |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| App goes to background           | Time it was left saved; queued events sent.                                                                                                                                     |
+| Back in under 30 s               | Same session continues.                                                                                                                                                         |
+| Back after 30 s or more          | Session ends as `timeout` at the time it was left, and `UserEvents.SessionTimedOut` sends the learner to Home. The next visit to the task list or profile starts a new session. |
+| App killed in background / crash | Next launch ends that session as `timeout` at last-seen time.                                                                                                                   |
+| App quits normally               | Session ends as `quit`.                                                                                                                                                         |
+| Account deleted                  | `UserEvents.Forget()` drops the session and queue unsent.                                                                                                                       |
+| Offline                          | Events stay queued; max 200 on device, oldest dropped first.                                                                                                                    |
 
 ## Files
 
@@ -97,35 +97,38 @@ To add an event: copy the closest struct in `UserEventModels.cs`, change `Name`,
 
 ## Wiring
 
-Not done yet. Where the calls belong:
-
-- **Start:** `StartSession()` in `ASATaskListScreen.OnEnable`, where `onboarding.ShowIfNeeded()`
-  returns false. It starts nothing while a session is running, so returning from a task is fine.
-  Also in `ASAOnboarding.GetUserInput` once the server confirms the user: a first-time learner has
-  no guid before then, and the task list is already open under the form, so its `OnEnable` does
-  not run again.
-- **End:** leaving the assessment → `EndSession()`: `Navigator.TabChanged` to any tab other than
-  Advanced. Back on the task list selects Home, so this covers back too. Not
-  `ASATaskListScreen.OnDisable`: the task list is also disabled while a task or results cover it.
-  Closing the app is automatic. `NetworkManager.ClearLocalASAData` → `Forget()`.
+- **Session:** `ASASession.Start()` calls `StartSession()` and subscribes to
+  `Navigator.TabChanged`. Selecting a tab other than the task list or profile calls `EndSession()`.
+  Back on an ASA tab selects Home, so this covers back too. It subscribes on the first start,
+  because `Bind` runs before Navigator exists on screens that are active in the scene.
+- **Start:** `ASATaskListScreen.OnEnable`, once `onboarding.ShowIfNeeded()` returns false, and
+  `ASAProfileScreen.OnEnable`, once onboarding is complete. The profile is its own tab, so it can
+  start the session, and moving between the two ASA tabs keeps it. Also in
+  `ASAOnboarding.GetUserInput` once the server confirms the user, through the callback
+  `ASATaskListScreen` passes to `Bind`: the task list is already open under the form, so its
+  `OnEnable` does not run again. `NetworkManager.ClearLocalASAData` calls `Forget()` first.
 - **Task list / profile:** open in `OnEnable`, close in `OnDisable`. The task list is disabled
-  while a task or results cover it, so it reports as closed during that time. The profile is its
-  own tab, so it closes when the learner leaves that tab.
-- **Task panel:** open in `ASATaskScreen.DisplayTask`, close in `OnDisable`. The task screen
-  no longer stays active under the task list. It is also disabled while results cover it,
-  so `task_panel_toggled` now closes when results open, not at "new task". Check that the
-  server's durations still mean what is intended.
-- **Mic:** `Track(...)` in the record/stop/replay click handlers wired in
-  `ASATaskScreen.Awake`. Only taps count, so not in `StopRecord`: the timer running out and
-  the back button also call it.
-- **Popups:** `PanelEventWatcher` on the loading, info and dimension popups; ids from
-  `asrResultASA` in the results screen. It can sit alongside `ModalScreen.Attach`.
-- **Scroll:** `ScrollDepthReporter` on the results and profile scroll views.
-- **Timeout:** subscribe to `UserEvents.SessionTimedOut` in `ASATaskListScreen.Bind`, which runs
-  once at launch, and unsubscribe in `OnDestroy`. Not in `OnEnable`, because `OnDisable` would stop
-  listening while a task covers the task list. The handler calls
-  `Navigator.PopTo<ASATaskListScreen>()`, which closes everything above the task list, including
-  popups. `ASATaskScreen.OnDisable` cancels a recording in progress.
+  while a task or results cover it, so it reports as closed during that time.
+- **Task panel:** open in `ASATaskScreen.DisplayTask`, because `OnEnable` runs before the task is
+  known, and close in `OnDisable`. It is also disabled while results cover it, so
+  `task_panel_toggled` closes when results open. Results never return to the task screen.
+- **Mic:** `Track(...)` in `OnRecordButtonClicked`, `OnReplayButtonClicked` and the Stop button's
+  handler. Only taps count, so not in `StopRecord`: the timer running out and back also call it.
+- **Results:** `FeedbackPanelToggled` first in `ASAResultsScreen.OnEnable`, so the results open
+  before the info popup that can appear on top of them.
+- **Popups:** `PanelEventWatcher` on `TaskSendingModal`, and on the info and dimension popups in
+  `ASAResultsScreen.Bind`, alongside their `ModalScreen`. Ids come from `asrResultASA`, and the
+  popup index is the score order, which `ScoreDimension` follows.
+- **Scroll:** `ScrollDepthReporter` on the results ScrollView and the profile screen's own
+  ScrollRect.
+- **Timeout:** `ASATaskListScreen.Bind` subscribes to `UserEvents.SessionTimedOut`, and
+  `OnDestroy` unsubscribes. Not in `OnEnable`, because `OnDisable` would stop listening while a
+  task covers the task list. The handler selects Home, which closes everything in the
+  assessment, and `ASATaskScreen.OnDisable` cancels a recording. A popup waiting on the server
+  (`Dismissible` false) stays open, because `SelectTab` does not close those. Nothing is recorded
+  from then until the learner next opens the task list or profile.
+- **Language:** the `LanguageDropdown` prefab uses `Assets/Scripts/Utils/LanguageDropdown.cs`,
+  shared with the legacy scene, which already calls `LanguagePicked`.
 
 ## Open questions
 
