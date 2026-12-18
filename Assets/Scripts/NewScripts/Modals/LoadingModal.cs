@@ -9,7 +9,7 @@ namespace SaySuomi.Modals
     /// </summary>
     public class LoadingModal : ModalScreen
     {
-        private const float DegreesPerFrame = -6f;
+        private const float DegreesPerSecond = -180f;
 
         [Tooltip("Spins while the modal waits on the server.")]
         [SerializeField]
@@ -19,7 +19,7 @@ namespace SaySuomi.Modals
         {
             if (icon.gameObject.activeSelf)
             {
-                icon.Rotate(0, 0, DegreesPerFrame, Space.Self);
+                icon.Rotate(0, 0, DegreesPerSecond * Time.unscaledDeltaTime, Space.Self);
             }
         }
     }

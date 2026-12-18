@@ -291,8 +291,8 @@ namespace SaySuomi.Legacy
 
         public void AnimateLoadingProfile()
         {
-            // Change value -6.0f to change rotation speed
-            loadingIconGO.transform.Rotate(0, 0, -6.0f, Space.Self);
+            // Degrees per second, so the speed does not depend on the frame rate
+            loadingIconGO.transform.Rotate(0, 0, -180f * Time.unscaledDeltaTime, Space.Self);
         }
     }
 }

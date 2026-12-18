@@ -191,14 +191,9 @@ namespace SaySuomi.Legacy
                 UpdateProgressCircle();
             }
 
-            // Rotate the wait icon if it is active every frame
-            // only less half 1 degree per 2 frames
             if (waitIconGO.activeSelf == true)
             {
-                if (Time.frameCount % 2 == 0)
-                {
-                    waitIconGO.transform.Rotate(0, 0, -1.5f);
-                }
+                waitIconGO.transform.Rotate(0, 0, -22.5f * Time.unscaledDeltaTime);
             }
         }
 
