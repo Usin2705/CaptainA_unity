@@ -72,15 +72,8 @@ namespace SaySuomi.Screens
         [SerializeField]
         private GameObject errorTextGO;
 
-        [Tooltip("Drop-down error message, shown through ErrorBanner.")]
         [SerializeField]
-        private GameObject errorPopupGO;
-
-        [SerializeField]
-        private ToggleGroup ratingOptions;
-
-        [SerializeField]
-        private TMP_InputField feedbackTextGO;
+        private FeedbackQuestion selfRatingQuestion;
 
         [Tooltip("Shown once the server has scored the recording.")]
         [SerializeField]
@@ -163,17 +156,9 @@ namespace SaySuomi.Screens
             ButtonWiring.Replace(resultsButtonGO.GetComponent<Button>(), OnResultsButtonClicked);
             ButtonWiring.Replace(backButtonGO.GetComponent<Button>(), () => navigator.Back());
 
-            // Go back to redo current task
-            loadingModal.OnBack = () =>
-            {
-                ErrorBanner.Hide(errorPopupGO);
-                return false;
-            };
-            loadingModal.OnDiscard = () =>
-            {
-                ratingOptions.SetAllTogglesOff();
-                feedbackTextGO.text = "";
-            };
+            loadingModal.OnDiscard = selfRatingQuestion.Clear;
+            selfRatingQuestion.Changed += UpdateResultsButton;
+            UpdateResultsButton();
             PanelEventWatcher.Attach(
                 loadingModal.gameObject,
                 () => new LoadingModalToggled(CurrentServerTaskId)
@@ -189,8 +174,14 @@ namespace SaySuomi.Screens
                 NetworkManager.GetManager(),
                 "self_assessment"
             );
-            selfAssessmentFeedback.Attach(ratingOptions, () => feedbackTextGO.text);
-            selfAssessmentFeedback.AttachComment(feedbackTextGO, ratingOptions);
+            selfAssessmentFeedback.Attach(
+                selfRatingQuestion.Ratings,
+                () => selfRatingQuestion.Comment.text
+            );
+            selfAssessmentFeedback.AttachComment(
+                selfRatingQuestion.Comment,
+                selfRatingQuestion.Ratings
+            );
         }
 
         private void OnEnable()
@@ -407,26 +398,24 @@ namespace SaySuomi.Screens
             loadingModal.Dismissible = false;
             Navigator.GetManager().Open(loadingModal);
 
-            ErrorBanner.Hide(errorPopupGO);
-            ratingOptions.SetAllTogglesOff();
-            feedbackTextGO.text = "";
+            selfRatingQuestion.Clear();
             resultsButtonGO.SetActive(false);
             errorTextGO.SetActive(false);
             loadingIconGO.SetActive(true);
             backButtonGO.SetActive(false);
         }
 
+        // The rating is optional here, so only a comment without one holds the learner back.
+        private void UpdateResultsButton()
+        {
+            resultsButtonGO.GetComponent<Button>().interactable =
+                !selfRatingQuestion.HasUnratedComment;
+        }
+
         public void OnResultsButtonClicked()
         {
-            var self_rating = ratingOptions.ActiveToggles().FirstOrDefault();
-            string comment_self_rating = feedbackTextGO.text;
-
-            // Send feedback if given
-            if (self_rating == null && comment_self_rating != "")
-            {
-                ErrorBanner.Show(errorPopupGO);
-                return;
-            }
+            var self_rating = selfRatingQuestion.Ratings.ActiveToggles().FirstOrDefault();
+            string comment_self_rating = selfRatingQuestion.Comment.text;
 
             // Reset feedback forms, which OnDiscard does, and go to feedback panel
             Navigator navigator = Navigator.GetManager();

@@ -1,38 +1,40 @@
 using SaySuomi.Navigation;
 using UnityEngine;
-using UnityEngine.Events;
 using UnityEngine.UI;
 
 namespace SaySuomi.Screens
 {
     public class HomeScreen : AppScreen
     {
-        private const string Content = "Viewport/Content/";
-        private const string Features = Content + "Features/";
+        [Header("Buttons")]
+        [SerializeField]
+        private Button profileButton;
+
+        [Tooltip("Opens the Advanced tab.")]
+        [SerializeField]
+        private Button assessmentButton;
+
+        [SerializeField]
+        private Button freestyleButton;
+
+        [SerializeField]
+        private Button flashcardsButton;
+
+        [SerializeField]
+        private Button numberGameButton;
 
         public override bool IsTabRoot => true;
 
         protected override void Bind()
         {
-            Wire(Content + "ProfileButton", OpenTab<ASAProfileScreen>);
-            Wire(Features + "ASAFeature/Button", OpenTab<ASATaskListScreen>);
-            Wire(Features + "FreestyleFeature/Button", () => OpenInPractice<FreestyleScreen>());
-            Wire(Features + "FlashcardsFeature/Button", () => OpenInPractice<FlashcardsScreen>());
-            Wire(
-                Features + "NumberGameFeature/Button",
+            ButtonWiring.Replace(profileButton, OpenTab<ASAProfileScreen>);
+            ButtonWiring.Replace(assessmentButton, OpenTab<ASATaskListScreen>);
+            ButtonWiring.Replace(freestyleButton, () => OpenInPractice<FreestyleScreen>());
+            ButtonWiring.Replace(flashcardsButton, () => OpenInPractice<FlashcardsScreen>());
+            ButtonWiring.Replace(
+                numberGameButton,
                 () => OpenInPractice<NumberGameScreen>().SetTaskType(NGTaskType.EASY)
             );
-        }
-
-        private void Wire(string path, UnityAction handler)
-        {
-            Transform child = transform.Find(path);
-            if (child == null || !child.TryGetComponent(out Button button))
-            {
-                return;
-            }
-
-            ButtonWiring.Replace(button, handler);
         }
 
         // These screens are tabs, so this selects them as the tab bar does and the bar follows.

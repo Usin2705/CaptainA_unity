@@ -13,13 +13,6 @@ namespace SaySuomi.Screens
 {
     public class ASAResultsScreen : AppScreen
     {
-        // Geometry of the transcript box, matching how it is built in the prefab.
-        private const float TRANSCRIPT_SIDE_PADDING = 20f; // left/right inset of the body text
-        private const float TRANSCRIPT_HEADER = 68f; // title strip above the body text
-        private const float TRANSCRIPT_BOTTOM_PADDING = 16f;
-        private const float CONTENT_TAIL = 40f; // breathing room under the box
-        private const float MIN_CONTENT_HEIGHT = 1620f; // never shrink below the fixed layout above
-
         // The "ASAPanel Labels"-style table holding this screen's text.
         private static readonly System.Guid Table = new System.Guid(
             "db69d3d55aef5df5fa3b2c531d1f5502"
@@ -70,7 +63,7 @@ namespace SaySuomi.Screens
         [SerializeField]
         private TextMeshProUGUI relevanceWarningText;
 
-        // Hidden while a relevance notice is showing. The two occupy the same band, and the
+        // Hidden while a relevance notice is showing. The two share one place, and the
         // notice is the more urgent of the two - InfoText explains how to read the scores,
         // which matters less than being told the scores may not mean what they appear to.
         [Tooltip("Hidden while the relevance warning is showing.")]
@@ -82,28 +75,19 @@ namespace SaySuomi.Screens
         // seeing even on a good result: it is the only way a learner can tell a low score
         // apart from a misheard word, and it is what makes an off_topic verdict checkable
         // rather than something they have to take on trust.
-        [SerializeField]
-        private TextMeshProUGUI transcriptText;
-
-        [Tooltip("Resized at runtime to fit the transcript.")]
-        [SerializeField]
-        private RectTransform transcriptGroup;
-
-        // The ScrollRect's Content, and the transcript box inside it. Both are resized at
-        // runtime by FitTranscript - see there for why they cannot be fixed heights.
+        //
+        // The layout groups fit the box and the scroll content to the text.
         //
         // The Viewport above them carries an Image with alpha 0, Raycast Target on and Cull
         // Transparent Mesh off. It draws nothing and it is not cruft - do not remove it. A
         // ScrollRect only scrolls when the EventSystem's raycast lands on something, and every
         // graphic inside this viewport that covers real estate - the transcript box, its title
-        // and its text, the relevance notice - has Raycast Target off. A drag over any of them
-        // therefore hit nothing and raised no event, so a long transcript filled the screen
-        // with a region the learner could not scroll away from. Cull Transparent Mesh must
-        // stay off too: a culled mesh reports depth -1 and GraphicRaycaster skips those, which
-        // would quietly undo the fix.
-        [Tooltip("The ScrollRect's Content, resized at runtime with the transcript box.")]
+        // and its text, the relevance notice - has Raycast Target off. Without it, a drag over
+        // any of them hits nothing, so the learner could not scroll past a long transcript.
+        // Cull Transparent Mesh must stay off too: a culled mesh reports depth -1 and
+        // GraphicRaycaster skips those, which would quietly undo the fix.
         [SerializeField]
-        private RectTransform scrollContent;
+        private TextMeshProUGUI transcriptText;
 
         [Header("Results: Buttons")]
         [SerializeField]
@@ -146,20 +130,10 @@ namespace SaySuomi.Screens
         private Button feedbackSendButton;
 
         [SerializeField]
-        private ToggleGroup accuracyRatingOptions;
+        private FeedbackQuestion accuracyQuestion;
 
         [SerializeField]
-        private TMP_InputField accuracyFeedbackTextGO;
-
-        [SerializeField]
-        private ToggleGroup understandingRatingOptions;
-
-        [SerializeField]
-        private TMP_InputField understandingFeedbackTextGO;
-
-        [Tooltip("Drop-down error message, shown through ErrorBanner.")]
-        [SerializeField]
-        private GameObject errorPopupGO;
+        private FeedbackQuestion understandingQuestion;
 
         private NetworkManager networkManager;
 
@@ -234,12 +208,10 @@ namespace SaySuomi.Screens
             infoModal = ModalScreen.Attach(infoPopupGO);
             feedbackModal = ModalScreen.Attach(feedbackPopUpGO);
 
-            feedbackModal.OnBack = () =>
-            {
-                ErrorBanner.Hide(errorPopupGO);
-                return false;
-            };
             feedbackModal.OnDiscard = ResetFeedbackForm;
+            accuracyQuestion.Changed += UpdateSendButton;
+            understandingQuestion.Changed += UpdateSendButton;
+            UpdateSendButton();
 
             // Both emoji rows now post the moment one is tapped, so a learner who answers and
             // then closes the popup without pressing Send is still counted. Send keeps working
@@ -247,16 +219,19 @@ namespace SaySuomi.Screens
             accuracyFeedback = new FeedbackAutoSend(networkManager, "result_accuracy");
             understandingFeedback = new FeedbackAutoSend(networkManager, "result_understanding");
 
-            accuracyFeedback.Attach(accuracyRatingOptions, () => accuracyFeedbackTextGO.text);
+            accuracyFeedback.Attach(
+                accuracyQuestion.Ratings,
+                () => accuracyQuestion.Comment.text
+            );
             understandingFeedback.Attach(
-                understandingRatingOptions,
-                () => understandingFeedbackTextGO.text
+                understandingQuestion.Ratings,
+                () => understandingQuestion.Comment.text
             );
 
-            accuracyFeedback.AttachComment(accuracyFeedbackTextGO, accuracyRatingOptions);
+            accuracyFeedback.AttachComment(accuracyQuestion.Comment, accuracyQuestion.Ratings);
             understandingFeedback.AttachComment(
-                understandingFeedbackTextGO,
-                understandingRatingOptions
+                understandingQuestion.Comment,
+                understandingQuestion.Ratings
             );
 
             // The popup index is the score order, which ScoreDimension follows.
@@ -342,8 +317,6 @@ namespace SaySuomi.Screens
                     transcriptNoticeHelper?.ClearText();
                     transcriptText.text = heard;
                 }
-
-                FitTranscript();
             }
 
             ScrollToTop();
@@ -476,33 +449,24 @@ namespace SaySuomi.Screens
         private void OpenFeedback()
         {
             Navigator.GetManager().Open(feedbackModal);
-            ErrorBanner.Hide(errorPopupGO);
+        }
+
+        // One rating is enough, but a comment needs the rating of its own question.
+        private void UpdateSendButton()
+        {
+            feedbackSendButton.interactable =
+                (accuracyQuestion.HasRating || understandingQuestion.HasRating)
+                && !accuracyQuestion.HasUnratedComment
+                && !understandingQuestion.HasUnratedComment;
         }
 
         private void SendFeedback()
         {
             // Get values from feedback form
-            var accuracy = accuracyRatingOptions.ActiveToggles().FirstOrDefault();
-            var understanding = understandingRatingOptions.ActiveToggles().FirstOrDefault();
-            string comment_accuracy = accuracyFeedbackTextGO.text;
-            string comment_understanding = understandingFeedbackTextGO.text;
-
-            bool hasAccuracy = accuracy != null;
-            bool hasUnderstanding = understanding != null;
-            bool hasCommentAccuracy = !string.IsNullOrEmpty(comment_accuracy);
-            bool hasCommentUnderstanding = !string.IsNullOrEmpty(comment_understanding);
-
-            // Only proceed if correct fields are filled, error drop-down otherwise
-            bool isValid =
-                (hasAccuracy && hasUnderstanding)
-                || (hasAccuracy && !hasCommentUnderstanding)
-                || (hasUnderstanding && !hasCommentAccuracy);
-
-            if (!isValid)
-            {
-                ErrorBanner.Show(errorPopupGO);
-                return;
-            }
+            var accuracy = accuracyQuestion.Ratings.ActiveToggles().FirstOrDefault();
+            var understanding = understandingQuestion.Ratings.ActiveToggles().FirstOrDefault();
+            string comment_accuracy = accuracyQuestion.Comment.text;
+            string comment_understanding = understandingQuestion.Comment.text;
 
             // Send given feedbacks to server.
             //
@@ -527,10 +491,8 @@ namespace SaySuomi.Screens
 
         private void ResetFeedbackForm()
         {
-            accuracyRatingOptions.SetAllTogglesOff();
-            accuracyFeedbackTextGO.text = "";
-            understandingRatingOptions.SetAllTogglesOff();
-            understandingFeedbackTextGO.text = "";
+            accuracyQuestion.Clear();
+            understandingQuestion.Clear();
         }
 
         private void ResetTextSizeInTitleAnimation()
@@ -595,7 +557,7 @@ namespace SaySuomi.Screens
                 );
             }
 
-            // The notice and InfoText occupy the same band. Swapping them is cleaner than
+            // The notice and InfoText share one place. Swapping them is cleaner than
             // relying on one drawing over the other, and the notice is the more urgent of the
             // two: how to read the scores matters less than being told what the scores mean.
             if (infoTextGO != null)
@@ -604,17 +566,6 @@ namespace SaySuomi.Screens
             }
         }
 
-        /// <summary>
-        /// Grows the transcript box, and the scroll content under it, to fit the text.
-        ///
-        /// The transcript is the one element whose height is not knowable in advance - a long
-        /// answer runs to several hundred pixels. Everything else on this panel is fixed, so
-        /// the box and the ScrollRect's Content are the only things that have to move.
-        ///
-        /// Without this, a long transcript overflows a fixed-height box and the overflow sits
-        /// below the scrollable area: Content stops at its authored height, so scrolling hits
-        /// the end while text is still off screen and no amount of dragging reaches it.
-        /// </summary>
         /// <summary>
         /// Puts the results back at the top before they are shown.
         ///
@@ -639,38 +590,6 @@ namespace SaySuomi.Screens
             // behind would be just as invisible from here.
             scroll.verticalNormalizedPosition = 1f;
             scroll.horizontalNormalizedPosition = 0f;
-        }
-
-        private void FitTranscript()
-        {
-            if (transcriptText == null || transcriptGroup == null)
-            {
-                return;
-            }
-
-            // Measured, not laid out: GetPreferredValues answers immediately, where waiting
-            // for a layout pass would leave Content at the wrong height for a frame.
-            float textWidth = transcriptGroup.sizeDelta.x - TRANSCRIPT_SIDE_PADDING * 2f;
-            float textHeight = transcriptText
-                .GetPreferredValues(transcriptText.text, textWidth, 0f)
-                .y;
-
-            float groupHeight = TRANSCRIPT_HEADER + textHeight + TRANSCRIPT_BOTTOM_PADDING;
-            transcriptGroup.sizeDelta = new Vector2(transcriptGroup.sizeDelta.x, groupHeight);
-
-            if (scrollContent == null)
-            {
-                return;
-            }
-
-            // anchoredPosition.y is negative here - the box is anchored to Content's top edge,
-            // so this is how far below that edge it starts.
-            float groupTop = -transcriptGroup.anchoredPosition.y;
-
-            scrollContent.sizeDelta = new Vector2(
-                scrollContent.sizeDelta.x,
-                Mathf.Max(groupTop + groupHeight + CONTENT_TAIL, MIN_CONTENT_HEIGHT)
-            );
         }
 
         public class PopupAttributes

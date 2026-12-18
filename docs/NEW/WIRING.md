@@ -20,7 +20,7 @@ For naming, member order and Inspector layout, see [Coding Standards](CODING_STA
 | Popup with no logic         | `ModalScreen.Attach(popupGO, dismissible)` from the owning screen                                              |
 | Popup waiting on the server | A `LoadingModal` component on the popup, with its `icon` assigned, which it spins                              |
 | Reset on closing a popup    | `modal.OnDiscard`, which a tap on the dim skips while text is typed                                            |
-| Drop-down error message     | `ErrorBanner.Show` and `ErrorBanner.Hide`                                                                      |
+| Rating with a comment       | The `FeedbackQuestion` prefab. Its `Changed` event updates whether the send button can be pressed              |
 | Durations and constants     | Constants in code                                                                                              |
 
 A serialized reference keeps working when its object is renamed or moved.
@@ -85,8 +85,7 @@ out of the bottom of the screen.
 must stay active, and its `RectTransform` must stretch to fill the Canvas, or the screens inside
 it are hidden or sized wrongly.
 
-Each screen root and app-wide modal is named after its class. `Canvas` must stay the scene root,
-because `ErrorBanner` relies on `transform.root`.
+Each screen root and app-wide modal is named after its class.
 
 `Navigator`, `ModalHost` and each screen's nested Canvas are all created
 from code, so they do not appear in the scene.
@@ -94,6 +93,77 @@ from code, so they do not appear in the scene.
 Every popup goes directly under `Modals`, never under a screen or in a group inside `Modals`.
 `ModalHost` only orders a popup among its siblings, so one in a group could draw over a newer
 popup. Popups used by one screen start with that screen's name, such as `ASAProfileSettingsModal`.
+
+## Shared prefabs
+
+Use these from `Assets/Prefabs` rather than copying an existing object, so that a change to a
+prefab reaches every screen:
+
+| Prefab            | Folder       | Use it for                                                       |
+| ----------------- | ------------ | ---------------------------------------------------------------- |
+| `PrimaryButton`   | `Buttons`    | The main action of a screen or popup                             |
+| `SecondaryButton` | `Buttons`    | Any other action                                                 |
+| `DangerButton`    | `Buttons`    | Deleting something                                               |
+| `TaskButton`      | `Buttons`    | A wide button in a list, such as the ASA tasks                   |
+| `BackButton`      | `Buttons`    | The round back arrow                                             |
+| `TopPanel`        | `Navigation` | The coloured top of a screen. Only its title and colours change. |
+| `ModalCard`       | `Modals`     | Every popup. See [Popup structure](#popup-structure).            |
+| `OptionRow`       | `Modals`     | One answer in a form. It grows when its text wraps.              |
+| `ScoreCard`       | `Cards`      | One score with its stars                                         |
+| `FlashcardDeck`   | `Cards`      | One deck in the deck list                                        |
+
+`SecondaryButton`, `DangerButton` and `TaskButton` are variants of `PrimaryButton`, so its shape
+and text size are changed in one place. `TopPanel` is a variant of `TopPanelNew`. `MainScene` uses
+`TopPanelNew`, `LanguageDropdown`, `ListItemPanel` and `ListDetailPanel` too, so a change to one of
+those also changes the old UI.
+
+`Assets/Prefabs/Legacy` holds the prefabs that the new UI does not use. Delete it together with
+`MainScene`.
+
+### Popup structure
+
+```text
+ExampleModal   An instance of ModalCard
+├── Header     BackButton. Removed from popups without one.
+├── Content    Texts and fields, one below the other
+└── Actions    Buttons, side by side. Removed from popups without any.
+```
+
+The card grows with its content, so do not give a popup a height. `AdvancedBackgroundModal` is the
+exception: it has a fixed height, and its form scrolls.
+
+### Text and colours
+
+| Size | Use it for                               |
+| ---- | ---------------------------------------- |
+| 24   | Small print                              |
+| 28   | Body text and buttons                    |
+| 34   | Titles of cards and popups               |
+| 44   | The prompt and the sentence in Freestyle |
+| 66   | Screen titles                            |
+
+| Colour    | Use it for                                    |
+| --------- | --------------------------------------------- |
+| `#1A59F2` | Main buttons, links and highlighted text      |
+| `#DCE4F8` | Secondary and disabled buttons                |
+| `#212325` | Text                                          |
+| `#4A505F` | Less important text                           |
+| `#838EAA` | Placeholders and the text of disabled buttons |
+| `#C82C2C` | Errors and `DangerButton`                     |
+
+### Status bar
+
+The app draws behind the status bar and the camera cutout. Add `SafeAreaTop` to anything close to
+the top of a screen, and set its `Fit`:
+
+| Fit      | What moves           | Use it for                          |
+| -------- | -------------------- | ----------------------------------- |
+| `Move`   | The whole object     | Buttons, and what follows a header  |
+| `Grow`   | Only the bottom edge | A header whose colour fills the top |
+| `Shrink` | Only the top edge    | A list that fills the space below   |
+
+Set `Spare Space` to the free space above the object, so that it only moves when the status bar is
+taller than that. The screens that use `TopPanel` do not need this.
 
 ## Finding objects
 

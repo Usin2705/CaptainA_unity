@@ -23,6 +23,9 @@ namespace SaySuomi.Navigation
             rect.anchorMax = new Vector2(0f, 1f);
             rect.anchoredPosition = Position;
 
+            // After placing it, because this moves it down on a phone with a tall status bar.
+            button.AddComponent<SafeAreaTop>();
+
             // Last, so nothing in the screen draws over it or takes its taps.
             rect.SetAsLastSibling();
 

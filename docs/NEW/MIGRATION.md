@@ -74,12 +74,11 @@ are. Popups moved from under their screens to `Modals`. The order is in
 
 ### Tidy up later
 
-These objects in `TESTING_SCENE` are still there, are harmless, and will be deleted by hand
-later. No script finds them by path, but check for Inspector references first:
+These empty texts in `TESTING_SCENE` are not used by any script. They are harmless, and can be
+deleted by hand later:
 
-- [ ] `RecordButtonOld` under `FreestyleScreen`
-- [ ] `GreyBackground` under `ASATaskScreen`
-- [ ] The inactive `TopPanel` objects, except the one under `FreestyleScreen`, which is used
+- [ ] `PredictionText` under `FreestyleScreen`
+- [ ] `TopText` under `NumberGameScreen/Header`
 
 After cutover, rename the serialized fields that still have older names, such as a `GO` suffix or
 "popup".

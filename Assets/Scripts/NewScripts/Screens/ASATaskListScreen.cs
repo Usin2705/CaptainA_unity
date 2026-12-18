@@ -3,7 +3,6 @@ using SaySuomi.Managers;
 using SaySuomi.Modals;
 using SaySuomi.Navigation;
 using SaySuomi.UserBehaviour;
-using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -16,10 +15,6 @@ namespace SaySuomi.Screens
         [SerializeField]
         private Button[] taskButtons;
 
-        [Tooltip("Drop-down error message, shown through ErrorBanner.")]
-        [SerializeField]
-        private GameObject errorPopupGO;
-
         [Header("Feedback Modal")]
         [SerializeField]
         private GameObject overallFeedbackPopUpGO;
@@ -31,10 +26,7 @@ namespace SaySuomi.Screens
         private Button feedbackSendButton;
 
         [SerializeField]
-        private ToggleGroup overallRatingOptions;
-
-        [SerializeField]
-        private TMP_InputField overallFeedbackTextGO;
+        private FeedbackQuestion overallQuestion;
 
         [Header("Onboarding")]
         [Tooltip("The consent and background forms, owed before the tasks can be used.")]
@@ -73,21 +65,15 @@ namespace SaySuomi.Screens
             overallFeedbackModal.OnDiscard = () =>
             {
                 MarkOverallFeedbackAsked();
-                overallRatingOptions.SetAllTogglesOff();
-                overallFeedbackTextGO.text = "";
+                overallQuestion.Clear();
             };
-            overallFeedbackModal.OnBack = () =>
-            {
-                ErrorBanner.Hide(errorPopupGO);
-                return false;
-            };
+
+            overallQuestion.Changed += UpdateSendButton;
+            UpdateSendButton();
         }
 
         private void OnEnable()
         {
-            // Stops animated dropdown error message from appearing
-            ErrorBanner.Hide(errorPopupGO);
-
             // Feedback is only asked of learners who can use the tasks.
             if (!onboarding.ShowIfNeeded())
             {
@@ -123,17 +109,15 @@ namespace SaySuomi.Screens
             onboarding.ShowIfNeeded();
         }
 
+        private void UpdateSendButton()
+        {
+            feedbackSendButton.interactable = overallQuestion.HasRating;
+        }
+
         private void SendOverallFeedback()
         {
-            var overallRating = overallRatingOptions.ActiveToggles().FirstOrDefault();
-            string comment_overall = overallFeedbackTextGO.text;
-
-            // Show drop-down error animation if attempting to send feedback without selecting an emoji
-            if (overallRating == null)
-            {
-                ErrorBanner.Show(errorPopupGO);
-                return;
-            }
+            var overallRating = overallQuestion.Ratings.ActiveToggles().FirstOrDefault();
+            string comment_overall = overallQuestion.Comment.text;
 
             // Send feedback to server
             StartCoroutine(

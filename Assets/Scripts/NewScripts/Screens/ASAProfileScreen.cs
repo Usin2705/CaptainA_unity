@@ -83,10 +83,6 @@ namespace SaySuomi.Screens
         [SerializeField]
         private GameObject feedbackButtonGO;
 
-        [Tooltip("Drop-down error message, shown through ErrorBanner.")]
-        [SerializeField]
-        private GameObject errorPopupGO;
-
         [Header("Onboarding Needed Modal")]
         [Tooltip("Says the consent and background forms come first. Shown until both are done.")]
         [SerializeField]
@@ -163,10 +159,7 @@ namespace SaySuomi.Screens
         private Button feedbackSendButton;
 
         [SerializeField]
-        private ToggleGroup comparisonRatingOptions;
-
-        [SerializeField]
-        private TMP_InputField comparisonFeedbackTextGO;
+        private FeedbackQuestion comparisonQuestion;
 
         private ModalScreen onboardingNeededModal;
         private ModalScreen settingsModal;
@@ -320,16 +313,9 @@ namespace SaySuomi.Screens
                 return true;
             };
 
-            feedbackModal.OnBack = () =>
-            {
-                ErrorBanner.Hide(errorPopupGO);
-                return false;
-            };
-            feedbackModal.OnDiscard = () =>
-            {
-                comparisonRatingOptions.SetAllTogglesOff();
-                comparisonFeedbackTextGO.text = "";
-            };
+            feedbackModal.OnDiscard = comparisonQuestion.Clear;
+            comparisonQuestion.Changed += UpdateSendButton;
+            UpdateSendButton();
 
             ScrollDepthReporter.Attach(
                 GetComponent<ScrollRect>(),
@@ -339,9 +325,6 @@ namespace SaySuomi.Screens
 
         private void OnEnable()
         {
-            // Stops animated dropdown error message from appearing
-            ErrorBanner.Hide(errorPopupGO);
-
             // Without both forms there is no account to fetch a profile for, so only the top
             // panel shows, rather than the scene's placeholder values.
             bool onboarded = ASAOnboarding.IsComplete;
@@ -792,17 +775,15 @@ namespace SaySuomi.Screens
             ServerNotices.Show(profileErrorHelper, NetworkManager.GetManager().lastServerError);
         }
 
+        private void UpdateSendButton()
+        {
+            feedbackSendButton.interactable = comparisonQuestion.HasRating;
+        }
+
         private void SendFeedback()
         {
-            var helpful = comparisonRatingOptions.ActiveToggles().FirstOrDefault();
-            string comment_helpful = comparisonFeedbackTextGO.text;
-
-            // Show and error popup if user tries to send feeback without choosing any of the emojis
-            if (helpful == null)
-            {
-                ErrorBanner.Show(errorPopupGO);
-                return;
-            }
+            var helpful = comparisonQuestion.Ratings.ActiveToggles().FirstOrDefault();
+            string comment_helpful = comparisonQuestion.Comment.text;
 
             // Send feedback to server
             StartCoroutine(

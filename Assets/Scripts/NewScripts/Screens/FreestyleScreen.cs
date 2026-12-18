@@ -13,10 +13,7 @@ namespace SaySuomi.Screens
         private const float WaitIconDegreesPerSecond = -22.5f;
 
         [Header("Top Panel")]
-        [SerializeField]
-        private GameObject topPanelGO;
-
-        [Tooltip("Shown on the start layout.")]
+        [Tooltip("Shown until the learner focuses the text input.")]
         [SerializeField]
         private GameObject topPanelBigGO;
 
@@ -24,66 +21,41 @@ namespace SaySuomi.Screens
         [SerializeField]
         private GameObject topPanelSmallGO;
 
-        [Tooltip("Moves with the text input panel.")]
+        [Header("Card")]
+        [Tooltip("The prompt, the result message or an error. Always visible.")]
         [SerializeField]
-        private GameObject dropShadowLGO;
+        private TextMeshProUGUI promptText;
 
-        [Tooltip("Moves with the text input panel.")]
+        [Tooltip("Shown while the learner writes the sentence.")]
         [SerializeField]
-        private GameObject dropShadowBGO;
+        private GameObject inputStateGO;
 
-        [Tooltip("Moves with the text input panel.")]
+        [Tooltip("Shown while the learner reads the sentence aloud and sees the result.")]
         [SerializeField]
-        private GameObject dropShadowRGO;
+        private GameObject resultStateGO;
 
-        [Header("Text Input")]
-        [SerializeField]
-        private GameObject textInputPanelGO;
-
+        [Header("Input State")]
         [SerializeField]
         private TMP_InputField inputText;
 
         [SerializeField]
-        private TextMeshProUGUI promptText;
+        private Button startButton;
 
+        [Header("Result State")]
         [SerializeField]
         private TextMeshProUGUI readAloudText;
 
-        [SerializeField]
-        private GameObject startButtonGO;
-
+        [Tooltip("Returns to the input state.")]
         [SerializeField]
         private GameObject againButtonGO;
-
-        [Header("Recording")]
-        [SerializeField]
-        private GameObject recordButtonGO;
-
-        [SerializeField]
-        private GameObject stopButtonGO;
-
-        [Tooltip("Fill that counts down the recording time.")]
-        [SerializeField]
-        private GameObject stopButtonPanelGO;
-
-        [SerializeField]
-        private GameObject stopButtonPanelBackgroundGO;
-
-        [Tooltip("Spins while waiting for the server.")]
-        [SerializeField]
-        private GameObject waitIconGO;
-
-        [Header("Results")]
-        // There are two functions for hiding the buttons when user try new words
-        // 1. When users first open the app, the buttons are hidden: SetUpStartUI()
-        // 2. Hide the buttons when the user focus on the input text: SetupFocusTextUI()
-        [Tooltip("Plays back the learner's recording.")]
-        [SerializeField]
-        private GameObject replayButtonGO;
 
         [Tooltip("Plays the sample audio.")]
         [SerializeField]
         private GameObject sampleButtonGO;
+
+        [Tooltip("Plays back the learner's recording.")]
+        [SerializeField]
+        private GameObject replayButtonGO;
 
         [Tooltip("Opens the detailed score.")]
         [SerializeField]
@@ -91,6 +63,29 @@ namespace SaySuomi.Screens
 
         [SerializeField]
         private GameObject illustrationGO; // Illustration
+
+        [Header("Recorder")]
+        [Tooltip("Holds the record button, the countdown and the wait icon.")]
+        [SerializeField]
+        private GameObject recorderGO;
+
+        [SerializeField]
+        private GameObject recordButtonGO;
+
+        [Tooltip("Holds the stop button and its countdown ring. Only up while recording.")]
+        [SerializeField]
+        private GameObject countdownGO;
+
+        [Tooltip("Ring that empties as the recording time runs out.")]
+        [SerializeField]
+        private Image countdownRing;
+
+        [SerializeField]
+        private Button stopButton;
+
+        [Tooltip("Spins while waiting for the server.")]
+        [SerializeField]
+        private GameObject waitIconGO;
 
         [Header("Debug")]
         [SerializeField]
@@ -128,30 +123,10 @@ namespace SaySuomi.Screens
 
             // This is not working, as it trigger even when the text is unfocused
             // inputText.onEndEdit.AddListener(delegate { OnInputTextFinish(inputText); });
-            startButtonGO
-                .GetComponent<Button>()
-                .onClick.AddListener(
-                    delegate
-                    {
-                        OnStartButtonClick();
-                    }
-                );
-            recordButtonGO
-                .GetComponent<Button>()
-                .onClick.AddListener(
-                    delegate
-                    {
-                        OnRecordButtonClick();
-                    }
-                );
-            againButtonGO
-                .GetComponent<Button>()
-                .onClick.AddListener(
-                    delegate
-                    {
-                        OnAgainButtonClick();
-                    }
-                );
+            startButton.onClick.AddListener(OnStartButtonClick);
+            stopButton.onClick.AddListener(OnStopRecordButtonClick);
+            recordButtonGO.GetComponent<Button>().onClick.AddListener(OnRecordButtonClick);
+            againButtonGO.GetComponent<Button>().onClick.AddListener(OnAgainButtonClick);
         }
 
         private void OnEnable()
@@ -190,8 +165,8 @@ namespace SaySuomi.Screens
         // Update is called once per frame
         private void Update()
         {
-            // Only run this code if the stopButtonGO  is active
-            if (stopButtonPanelGO.activeSelf == true)
+            // Only run this code while recording
+            if (countdownGO.activeSelf == true)
             {
                 UpdateProgressCircle();
             }
@@ -208,18 +183,15 @@ namespace SaySuomi.Screens
 
         private void OnDisable()
         {
-            // The stop button's panel is only up while recording. Without this the microphone
-            // keeps running behind the next tab, with nothing left on screen to stop it.
-            if (stopButtonPanelGO == null || !stopButtonPanelGO.activeSelf)
+            // The countdown is only up while recording. Without this the microphone keeps
+            // running behind the next tab, with nothing left on screen to stop it.
+            if (countdownGO == null || !countdownGO.activeSelf)
             {
                 return;
             }
 
-            stopButtonGO.SetActive(false);
-            stopButtonPanelGO.SetActive(false);
-            stopButtonPanelBackgroundGO.SetActive(false);
             currentTime = 0;
-            ResetStopButtonAnimation();
+            countdownGO.SetActive(false);
             recordButtonGO.SetActive(true);
 
             AudioManager audioManager = AudioManager.GetManager();
@@ -231,140 +203,44 @@ namespace SaySuomi.Screens
 
         public void SetUpStartUI()
         {
-            // Set up the default image for the top panel. This image is a sprite that is loaded from the Resources folder.
-            //topPanelGO.GetComponent<Image>().sprite = Resources.Load<Sprite>("app_icons/top_bar_BIG");
-            topPanelSmallGO.SetActive(false);
-            topPanelBigGO.SetActive(true);
+            ShowInputState("Did you find a new Finnish word or sentence?", hasStarted: false);
 
-            // Move the top panel to the top of the screen
-            topPanelGO.GetComponent<RectTransform>().anchoredPosition = new Vector2(0, 0);
-            // Set the default size for the top panel
-            topPanelGO.GetComponent<RectTransform>().sizeDelta = new Vector2(900, 560);
-
-            // Change the text prompt of PromptText
-            textInputPanelGO.GetComponentInChildren<TextMeshProUGUI>().text =
-                "Did you find a new Finnish word or sentence?";
-
-            // Clean the debug text
-            debugTextGO.SetActive(false);
-            debugTextGO.GetComponent<TextMeshProUGUI>().text = "";
-
-            textInputPanelGO.GetComponent<RectTransform>().anchoredPosition = new Vector2(0, -904);
-
-            dropShadowLGO.GetComponent<RectTransform>().anchoredPosition = new Vector2(-372, -904);
-            dropShadowBGO.GetComponent<RectTransform>().anchoredPosition = new Vector2(0, -1188);
-            dropShadowRGO.GetComponent<RectTransform>().anchoredPosition = new Vector2(372, -904);
-
-            // Enable the startButtonGO
-            startButtonGO.SetActive(true);
-            // Enable the start button button, not GO
-            startButtonGO.GetComponent<Button>().interactable = true;
-
-            // Disable the ReadAloudTextGO
-            readAloudText.gameObject.SetActive(false);
-
-            // Disable the recording button
-            recordButtonGO.SetActive(false);
-            againButtonGO.SetActive(false);
-            replayButtonGO.SetActive(false);
-            detailButtonGO.SetActive(false);
-
-            // Disable the illustration
-            illustrationGO.SetActive(false);
-
-            // Disable the sample button
-            sampleButtonGO.SetActive(false);
-
-            ResetStopButtonAnimation();
-
-            ResetWaitIcon();
+            // Enabled while the input is empty too, because tapping it then selects the input
+            startButton.interactable = true;
         }
 
         public void SetupFocusTextUI()
         {
-            // Set up the smaller image for the top panel. This image is a sprite that is loaded from the Resources folder.
-            //topPanelGO.GetComponent<UnityEngine.UI.Image>().sprite = Resources.Load<Sprite>(
-            //    "app_icons/top_bar_SMALL"
-            //);
-            topPanelBigGO.SetActive(false);
-            topPanelSmallGO.SetActive(true);
+            ShowInputState("Type in Finnish, and \nlet's practice!", hasStarted: true);
 
-            // Move the top panel to the top of the screen
-            topPanelGO.GetComponent<RectTransform>().anchoredPosition = new Vector2(0, 0);
-            // Set the default size for the top panel
-            topPanelGO.GetComponent<RectTransform>().sizeDelta = new Vector2(900, 250);
-
-            // Change the text prompt of PromptText
-            textInputPanelGO.GetComponentInChildren<TextMeshProUGUI>().text =
-                "Type in Finnish, and \nlet's practice!";
-
-            // Clean the debug text, if any
-            debugTextGO.SetActive(false);
-            debugTextGO.GetComponent<TextMeshProUGUI>().text = "";
-
-            textInputPanelGO.GetComponent<RectTransform>().anchoredPosition = new Vector2(0, -692);
-
-            dropShadowLGO.GetComponent<RectTransform>().anchoredPosition = new Vector2(-372, -692);
-            dropShadowBGO.GetComponent<RectTransform>().anchoredPosition = new Vector2(0, -976);
-            dropShadowRGO.GetComponent<RectTransform>().anchoredPosition = new Vector2(372, -692);
-
-            // Enable the inputText
-            inputText.gameObject.SetActive(true);
-
-            // Disable the text prompt of PromptText
-            readAloudText.gameObject.SetActive(false);
-
-            // Disable the start button button, not GO
-            // Disable the button will change its color to gray and make it unclickable (set in the Editor)
-
-            // Only disable the start button if there is no text in the input field
-            if (inputText.text.Length == 0)
-                startButtonGO.GetComponent<UnityEngine.UI.Button>().interactable = false;
-            else
-            {
-                startButtonGO.GetComponent<UnityEngine.UI.Button>().interactable = true;
-            }
-
-            // Enable the startButtonGO
-            startButtonGO.SetActive(true);
-
-            // Disable the recording button
-            recordButtonGO.SetActive(false);
-            againButtonGO.SetActive(false);
-            replayButtonGO.SetActive(false);
-            detailButtonGO.SetActive(false);
-
-            // Disable the illustration
-            illustrationGO.SetActive(false);
-
-            // Disable the sample button
-            sampleButtonGO.SetActive(false);
-
-            ResetStopButtonAnimation();
-
-            ResetWaitIcon();
+            // Only enable the start button if there is text in the input field
+            startButton.interactable = inputText.text.Length > 0;
         }
 
         public void SetUpReadAloudUI()
         {
-            // Change the text prompt of PromptText
-            textInputPanelGO.GetComponentInChildren<TextMeshProUGUI>().text =
-                "Tap the record \nbutton and speak.";
-
-            // Disable the inputText
-            inputText.gameObject.SetActive(false);
+            promptText.text = "Tap the record \nbutton and speak.";
 
             // Santinize the text
             string finnishText = inputText.text;
             finnishText = TextUtils.SantinizeText(finnishText).ToLower();
 
-            readAloudText.gameObject.SetActive(true);
             readAloudText.text = finnishText;
 
             // Set ReadAloudText to normal following design guideline
             // ReadAloudText is the text that will be read aloud
             // It will be set to bold when the result is shown
             readAloudText.fontStyle = FontStyles.Normal;
+
+            inputStateGO.SetActive(false);
+            resultStateGO.SetActive(true);
+            recorderGO.SetActive(true);
+            recordButtonGO.SetActive(true);
+            againButtonGO.SetActive(true);
+
+            // These belong to a recording, and there is none of this sentence yet
+            replayButtonGO.SetActive(false);
+            detailButtonGO.SetActive(false);
 
             // Try to find the illustration and display it
             ShowSampleIllustration(finnishText);
@@ -375,16 +251,31 @@ namespace SaySuomi.Screens
             // Clean the input text
             inputText.text = "";
 
-            // Clean the debug text, if any
+            ClearDebugText();
+        }
+
+        // Nothing is moved here. The layout groups place the card below the top panel shown.
+        private void ShowInputState(string prompt, bool hasStarted)
+        {
+            topPanelBigGO.SetActive(!hasStarted);
+            topPanelSmallGO.SetActive(hasStarted);
+
+            promptText.text = prompt;
+
+            inputStateGO.SetActive(true);
+            resultStateGO.SetActive(false);
+            recorderGO.SetActive(false);
+            illustrationGO.SetActive(false);
+
+            countdownGO.SetActive(false);
+            ResetWaitIcon();
+            ClearDebugText();
+        }
+
+        private void ClearDebugText()
+        {
             debugTextGO.SetActive(false);
             debugTextGO.GetComponent<TextMeshProUGUI>().text = "";
-
-            // Disable the startButtonGO
-            startButtonGO.SetActive(false);
-
-            // Enable the recording button
-            recordButtonGO.SetActive(true);
-            againButtonGO.SetActive(true);
         }
 
         public void ShowSampleIllustration(string word)
@@ -457,14 +348,10 @@ namespace SaySuomi.Screens
         private void UpdateProgressCircle()
         {
             currentTime -= Time.deltaTime;
-            stopButtonPanelGO.GetComponent<Image>().fillAmount = currentTime / countdownTime;
+            countdownRing.fillAmount = currentTime / countdownTime;
 
             if (currentTime <= 0)
             {
-                currentTime = 0;
-                stopButtonGO.SetActive(false);
-                stopButtonPanelGO.SetActive(false);
-                stopButtonPanelBackgroundGO.SetActive(false);
                 StopTimer();
             }
         }
@@ -475,7 +362,7 @@ namespace SaySuomi.Screens
         /// <remarks>
         /// The length of the audio clip depends on the number of characters in the text to be recorded plus an extra time.
         /// The countdown time is capped at a maximum recording time.
-        /// The method hides the recordButton, shows the countdown progress circle and the stopButton, and registers the OnClick event for the stop button.
+        /// The method hides the recordButton and shows the countdown progress circle and the stop button.
         /// </remarks>
         private void StartTimer()
         {
@@ -494,25 +381,12 @@ namespace SaySuomi.Screens
             recordButtonGO.SetActive(false);
 
             // Show the countdown progress circle and the stop button
-            stopButtonGO.SetActive(true);
-            stopButtonPanelGO.SetActive(true);
-            stopButtonPanelBackgroundGO.SetActive(true);
-            // Register the OnClick event for the stop button
-            stopButtonGO
-                .GetComponent<Button>()
-                .onClick.AddListener(
-                    delegate
-                    {
-                        OnStopRecordButtonClick();
-                    }
-                );
+            countdownRing.fillAmount = 1f;
+            countdownGO.SetActive(true);
         }
 
         private void OnStopRecordButtonClick()
         {
-            stopButtonGO.SetActive(false);
-            stopButtonPanelGO.SetActive(false);
-            stopButtonPanelBackgroundGO.SetActive(false);
             StopTimer();
         }
 
@@ -520,16 +394,14 @@ namespace SaySuomi.Screens
         /// Stops the recording timer and resets the UI elements associated with the timer.
         /// </summary>
         /// <remarks>
-        /// This method stops the countdown timer by setting the <c>currentTime</c> to 0 and disabling the <c>stopButtonGO</c>.
-        /// It also removes all listeners from the stop button and resets its source image to the default.
+        /// This method stops the countdown timer by setting the <c>currentTime</c> to 0 and hiding the countdown.
         /// After stopping the timer, it calls the <c>StopRecordingAndProcessAudio</c> coroutine to handle the recording and processing of the audio.
         /// </remarks>
         private void StopTimer()
         {
             // Stop the timer
             currentTime = 0;
-
-            ResetStopButtonAnimation();
+            countdownGO.SetActive(false);
 
             // Once timer finish, call the external method to stop the recording
             // and wait for the audio to be processed (coroutine) and then enable the replay button
@@ -554,14 +426,7 @@ namespace SaySuomi.Screens
         private void OnInputTextChange(TMP_InputField inputField)
         {
             // If the input field contains any text, enable the Start button
-            if (inputField.text.Length > 0)
-            {
-                startButtonGO.GetComponent<Button>().interactable = true;
-            }
-            else
-            {
-                startButtonGO.GetComponent<Button>().interactable = false;
-            }
+            startButton.interactable = inputField.text.Length > 0;
 
             // If the input field is longer than max char, do not allow to enter more
             if (inputField.text.Length > Const.MAX_CHAR_ALLOWED)
@@ -634,19 +499,6 @@ namespace SaySuomi.Screens
             AudioManager.GetManager().StartRecording(Const.MAX_REC_TIME);
 
             StartTimer();
-        }
-
-        private void ResetStopButtonAnimation()
-        {
-            // Disable the stop button
-            stopButtonPanelGO.SetActive(false);
-            stopButtonPanelBackgroundGO.SetActive(false);
-            // Remove all listeners from the stop button
-            stopButtonGO.GetComponent<Button>().onClick.RemoveAllListeners();
-            // Reset the stopButtonGO source image to the default
-            stopButtonPanelGO.GetComponent<UnityEngine.UI.Image>().sprite = Resources.Load<Sprite>(
-                "app_icons/ic_timer_0"
-            );
         }
 
         private void ResetWaitIcon()

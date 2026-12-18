@@ -23,9 +23,10 @@ apart from `LoadingModal`, which is in `SaySuomi.Modals`.
 | `ModalHost`         | Presents modals: the shared dim and the modal animations.                       |
 | `ScreenTransitions` | The animation curves and durations, and the runner that plays them.             |
 | `TabBar`            | Tab buttons and icons. Follows `TabChanged`.                                    |
-| `ErrorBanner`       | Shows and hides the drop-down error messages.                                   |
 | `ButtonWiring`      | Connects buttons in code and switches off their Inspector entries.              |
+| `DisabledLabelTint` | Recolours a button's label while the button is disabled.                        |
 | `ScreenBackButton`  | Adds a back button to screens that have none. See [Back](#back).                |
+| `SafeAreaTop`       | Keeps a header clear of the status bar. See [Wiring](WIRING.md#status-bar).     |
 
 ## Layers
 
@@ -168,8 +169,8 @@ task it covers.
 
 iPhones have no back key, so every screen needs a visible way back. A screen with no back
 control of its own overrides `ShowsBackButton` to return true. At launch, `Navigator` adds a copy
-of the task screen's back button to the top-left of its header, which calls `Back`. The flashcard
-session and NumberGame use this.
+of the task screen's back button to the top-left of its header, which calls `Back`, and moves it
+below a tall status bar. The flashcard session and NumberGame use this.
 
 ## Tabs
 
@@ -224,11 +225,8 @@ discarding. `ASAResultsScreen` also clears its form
 when it opens, because a comment kept from one result must not be sent with the next.
 
 `ModalScreen.OnBack` runs whenever back closes a popup, including from its own back button if
-that calls `Navigator.Back`. It is the place for what must happen on every close, such as hiding an
-error message. Return true from it to keep the popup open.
-
-Drop-down error messages go through `ErrorBanner`, which moves them to the top of the Canvas
-so they draw above the popup they belong to.
+that calls `Navigator.Back`. It is the place for what must happen on every close. Return true from
+it to keep the popup open.
 
 `Dismissible` is false while a loading popup is waiting on the server, then true once it
 shows an error, so back can leave a failed request but not one in progress.
