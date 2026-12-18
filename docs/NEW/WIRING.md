@@ -113,9 +113,8 @@ prefab reaches every screen:
 | `FlashcardDeck`   | `Cards`      | One deck in the deck list                                        |
 
 `SecondaryButton`, `DangerButton` and `TaskButton` are variants of `PrimaryButton`, so its shape
-and text size are changed in one place. `TopPanel` is a variant of `TopPanelNew`. `MainScene` uses
-`TopPanelNew`, `LanguageDropdown`, `ListItemPanel` and `ListDetailPanel` too, so a change to one of
-those also changes the old UI.
+and text size are changed in one place. `MainScene` uses `LanguageDropdown`, `ListItemPanel` and
+`ListDetailPanel` too, so a change to one of those also changes the old UI.
 
 `Assets/Prefabs/Legacy` holds the prefabs that the new UI does not use. Delete it together with
 `MainScene`.
@@ -134,13 +133,13 @@ exception: it has a fixed height, and its form scrolls.
 
 ### Text and colours
 
-| Size | Use it for                               |
-| ---- | ---------------------------------------- |
-| 24   | Small print                              |
-| 28   | Body text and buttons                    |
-| 34   | Titles of cards and popups               |
-| 44   | The prompt and the sentence in Freestyle |
-| 66   | Screen titles                            |
+| Size | Use it for                                                |
+| ---- | --------------------------------------------------------- |
+| 24   | Small print                                               |
+| 28   | Body text and buttons                                     |
+| 34   | Titles of cards and popups                                |
+| 44   | The prompt and the sentence in Freestyle                  |
+| 66   | Screen titles. `TopPanel` shrinks a long one, down to 44. |
 
 | Colour    | Use it for                                    |
 | --------- | --------------------------------------------- |
