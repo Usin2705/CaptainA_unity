@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace SaySuomi.Managers
+namespace SaySuomi.Performance
 {
     /// <summary>Sets the frame rate, because Unity limits mobile apps to 30 fps by default.</summary>
     internal static class FrameRate

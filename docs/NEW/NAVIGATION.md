@@ -10,8 +10,9 @@ Related: [Screens](SCREENS.md), [Transitions](TRANSITIONS.md), [Wiring](WIRING.m
 One class, `Navigator`, owns all navigation. Screens never switch each other on or off:
 they ask `Navigator` to open a screen by type, and it handles history, back, visibility
 and animation. Code lives under `Assets/Scripts/NewScripts/` in the `Navigation`, `Screens`,
-`Modals` and `Managers` folders, each with [its own namespace](CODING_STANDARDS.md#namespaces). The
-classes below are in `SaySuomi.Navigation`, apart from `LoadingModal`, which is in `SaySuomi.Modals`.
+`Modals`, `Managers`, `Performance` and `Diagnostics` folders, each with
+[its own namespace](CODING_STANDARDS.md#namespaces). The classes below are in `SaySuomi.Navigation`,
+apart from `LoadingModal`, which is in `SaySuomi.Modals`.
 
 | Class               | Role                                                                            |
 | ------------------- | ------------------------------------------------------------------------------- |

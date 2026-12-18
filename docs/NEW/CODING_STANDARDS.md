@@ -24,6 +24,7 @@ the relevant area of the application:
 | `Screens`     | `SaySuomi.Screens`     | Screens and the classes that support them                                         |
 | `Modals`      | `SaySuomi.Modals`      | Modals                                                                            |
 | `Managers`    | `SaySuomi.Managers`    | Audio, the server and their data classes                                          |
+| `Performance` | `SaySuomi.Performance` | Settings that keep the app smooth in every build, such as the frame rate cap      |
 | `Diagnostics` | `SaySuomi.Diagnostics` | Tools that run only in the Editor and development builds, such as the FPS counter |
 | `Editor`      | `SaySuomi.EditorTools` | Tools that run only in the Unity Editor                                           |
 
