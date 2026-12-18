@@ -398,6 +398,16 @@ namespace SaySuomi.Screens
             insufficientDataHelper?.ClearText();
         }
 
+        // Selecting the Profile tab closes the popup without leaving the profile, so it opens
+        // again here rather than leaving an empty profile.
+        public override void OnReselected()
+        {
+            if (!ASAOnboarding.IsComplete)
+            {
+                Navigator.GetManager().Open(onboardingNeededModal);
+            }
+        }
+
         /// <summary>
         /// The ring around the grade letter, showing roughly where the learner sits.
         ///

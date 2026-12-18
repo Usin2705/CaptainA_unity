@@ -29,6 +29,12 @@ namespace SaySuomi.Navigation
         /// <summary>True adds a back button in the header, for a screen with none of its own.</summary>
         public virtual bool ShowsBackButton => false;
 
+        /// <summary>
+        /// The tab root to show instead while this screen cannot be used, or null when it can.
+        /// Navigator checks it before opening this screen and before back reveals it.
+        /// </summary>
+        public virtual AppScreen RedirectTarget => null;
+
         internal CanvasGroup Group { get; private set; }
 
         internal RectTransform Rect { get; private set; }
@@ -50,6 +56,13 @@ namespace SaySuomi.Navigation
 
         /// <summary>Return true to consume a back press rather than closing this screen.</summary>
         public virtual bool HandleBack() => false;
+
+        /// <summary>
+        /// Runs when this tab root's tab is selected while the root already shows, after
+        /// Navigator closes everything above it. OnEnable does not run again then, so a root
+        /// checks here again whatever its OnEnable guards.
+        /// </summary>
+        public virtual void OnReselected() { }
 
         internal void EnsureBound()
         {

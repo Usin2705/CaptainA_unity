@@ -10,6 +10,8 @@ namespace SaySuomi.Screens
         private const string Content = "Viewport/Content/";
         private const string Features = Content + "Features/";
 
+        public override bool IsTabRoot => true;
+
         protected override void Bind()
         {
             Wire(Content + "ProfileButton", OpenTab<ASAProfileScreen>);

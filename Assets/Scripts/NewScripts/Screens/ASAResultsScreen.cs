@@ -1,5 +1,6 @@
 using System.Linq;
 using SaySuomi.Managers;
+using SaySuomi.Modals;
 using SaySuomi.Navigation;
 using SaySuomi.UserBehaviour;
 using TMPro;
@@ -189,6 +190,8 @@ namespace SaySuomi.Screens
         private LocalizedTextHelper popupTextHelper;
 
         private int currentPopupOpen = -1;
+
+        public override AppScreen RedirectTarget => ASAOnboarding.TaskListUntilComplete;
 
         private int ResultTaskId => networkManager.asrResultASA.task_id;
 

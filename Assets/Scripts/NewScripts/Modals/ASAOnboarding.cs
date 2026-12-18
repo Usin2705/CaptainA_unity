@@ -86,6 +86,13 @@ namespace SaySuomi.Modals
         public static bool IsComplete => HasConsent && HasSentForm;
 
         /// <summary>
+        /// The task list while either form is missing, otherwise null. Screens past the forms
+        /// return this as their RedirectTarget, and the task list then opens the missing form.
+        /// </summary>
+        public static AppScreen TaskListUntilComplete =>
+            IsComplete ? null : Navigator.GetManager().Get<ASATaskListScreen>();
+
+        /// <summary>
         /// Wires the forms. ASATaskListScreen calls this from its own Bind, because Navigator
         /// only sets up screens.
         /// </summary>

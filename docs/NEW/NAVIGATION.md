@@ -63,7 +63,7 @@ In this example, `FlashcardsScreen` is hidden because a `Screen` layer entry cov
 ```csharp
 public event Action<AppScreen> TabChanged;
 
-// Returns the screen so the caller can give it data.
+// Returns the screen so the caller can give it data, or null if it redirected.
 public T Push<T>()
     where T : AppScreen;
 
@@ -102,7 +102,8 @@ Navigator.GetManager().Push<ASATaskScreen>().DisplayTask(task);
 ```
 
 The screen is active by the time `Push` returns, so its `OnEnable` has already run when
-`DisplayTask` is called.
+`DisplayTask` is called. Check for null before calling it on a screen that can
+[redirect](#screens-that-cannot-be-used-yet).
 
 ## Opening a screen
 
@@ -110,8 +111,10 @@ The screen is active by the time `Push` returns, so its `OnEnable` has already r
 flowchart TD
     start["Push is called"] --> running{"Transition running?"}
     running -- Yes --> snap["Snap it to its end state"]
-    running -- No --> activate
-    snap --> activate["Add the new screen to the stack and activate it"]
+    running -- No --> redirect{"Does RedirectTarget name a tab root?"}
+    snap --> redirect
+    redirect -- Yes --> select["Select that tab instead, and return null"]
+    redirect -- No --> activate["Add the new screen to the stack and activate it"]
     activate --> returned["Return the screen to the caller"]
     returned --> wait["Wait one frame"]
     wait --> animate["Animate, with input blocked on both screens"]
@@ -121,6 +124,21 @@ flowchart TD
     hide --> finish["Restore position, scale and alpha, then allow input"]
     keep --> finish
 ```
+
+## Screens that cannot be used yet
+
+A screen that needs something done first overrides `RedirectTarget` to return the tab root to show
+instead, and null once it can be used. `Navigator` checks it in `Push` and `PushOnTab`, and before
+back reveals the screen, then selects that tab rather than showing the screen. The task and results
+screens use this to send a learner without both onboarding forms to the task list, which opens them.
+
+A screen cannot do this from its own `OnEnable`, because `Push` is still opening it then.
+
+Selecting a tab whose root already shows does not run the root's `OnEnable` again, so `Navigator`
+calls the root's `OnReselected` instead, after closing what was open above it. A root re-checks there
+whatever its `OnEnable` guards. The tab bar can be tapped while a popup is open, and selecting the
+tab closes it. The task list therefore reopens a missing onboarding form, and the profile reopens its
+Profile not available popup.
 
 ## Back
 
@@ -156,7 +174,7 @@ session and NumberGame use this.
 
 `SelectTab` clears the stack, then shows the chosen tab root. Returning to a tab therefore
 always lands on its root. Selecting the tab whose root is already showing only closes what is
-open above it.
+open above it, then calls the root's `OnReselected`.
 
 The tab bar draws above everything, the dim included, so a tab can be tapped while an overlay or
 popup is open, and selecting it closes them. Popups closed this way skip `OnBack` and `OnDiscard`.

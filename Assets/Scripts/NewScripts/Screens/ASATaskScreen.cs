@@ -131,6 +131,8 @@ namespace SaySuomi.Screens
         /// </summary>
         public int CurrentServerTaskId => currentTaskSelected + 1;
 
+        public override AppScreen RedirectTarget => ASAOnboarding.TaskListUntilComplete;
+
         /// <summary>The button ScreenBackButton copies, so all back buttons look the same.</summary>
         internal GameObject BackButtonTemplate => taskBackButton.gameObject;
 

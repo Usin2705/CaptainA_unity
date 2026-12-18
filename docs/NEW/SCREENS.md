@@ -118,6 +118,11 @@ Home rather than revealing the list. Consent missing with the form marked comple
 sheet, and accepting it asks for the form again, because accepting creates a user the server has
 not seen yet.
 
+The task and results screens check the same two forms each time they would open, or show again on
+back, and show the task list instead while either is missing. Selecting the Advanced tab while a
+form is open closes it, so the task list opens the missing form again rather than revealing the
+tasks.
+
 Consent expires if the background form is not sent within 72 hours. It is checked when the task list
 opens and when the form is sent. An expired consent is cleared with its guid, and the consent sheet
 opens again. Once the form has been sent, consent does not expire.
@@ -143,7 +148,7 @@ flowchart TD
 The profile is the Profile tab's root and checks the same two forms as the task list each time it
 opens. It does not open the forms itself. With either one missing there is no account to load, so
 only the top panel shows, behind the Profile not available popup, and none of the placeholder values
-do.
+do. Selecting the Profile tab while that popup is open closes it, so the profile opens it again.
 
 Otherwise it fetches the profile only when nothing is stored yet, or when `TasksSent` has changed
 since the last load, because only a new task moves the comparison. Each other visit draws the stored

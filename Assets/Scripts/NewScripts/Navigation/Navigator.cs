@@ -121,7 +121,10 @@ namespace SaySuomi.Navigation
             return screen == CurrentTab || stack.Contains(screen);
         }
 
-        /// <summary>Opens a screen. Returns it, active, so the caller can give it data.</summary>
+        /// <summary>
+        /// Opens a screen. Returns it, active, so the caller can give it data, or null when its
+        /// RedirectTarget showed instead.
+        /// </summary>
         public T Push<T>()
             where T : AppScreen
         {
@@ -132,6 +135,11 @@ namespace SaySuomi.Navigation
             }
 
             FinishTransition();
+
+            if (RedirectsFrom(screen))
+            {
+                return null;
+            }
 
             if (stack.Contains(screen))
             {
@@ -285,6 +293,7 @@ namespace SaySuomi.Navigation
             if (outgoing == tabRoot)
             {
                 TabChanged?.Invoke(tabRoot);
+                tabRoot.OnReselected();
                 return;
             }
 
@@ -328,6 +337,11 @@ namespace SaySuomi.Navigation
             }
 
             FinishTransition();
+
+            if (RedirectsFrom(screen))
+            {
+                return null;
+            }
 
             if (stack.Contains(screen))
             {
@@ -483,6 +497,35 @@ namespace SaySuomi.Navigation
             Open<SurveyModal>();
         }
 
+        /// <summary>
+        /// Selects the screen's RedirectTarget instead of showing it, if it names one. Returns
+        /// true if it did. A target already showing hears of it through OnReselected.
+        /// </summary>
+        private bool RedirectsFrom(AppScreen screen)
+        {
+            AppScreen target = screen.RedirectTarget;
+            if (target == null)
+            {
+                return false;
+            }
+
+            if (!target.IsTabRoot)
+            {
+                Debug.LogError(
+                    $"Navigator: {screen.GetType().Name} redirects to {target.name}, "
+                        + "which is not a tab root, so it opens anyway."
+                );
+                return false;
+            }
+
+            Debug.Log(
+                $"Navigator: {screen.GetType().Name} cannot be used yet, "
+                    + $"so {target.GetType().Name} shows instead."
+            );
+            SelectTab(target);
+            return true;
+        }
+
         private void FinishTransition()
         {
             transition.Snap();
@@ -510,6 +553,12 @@ namespace SaySuomi.Navigation
 
         private void PopTop()
         {
+            // Before anything closes, so a screen that cannot be used is never shown again.
+            if (RedirectsFrom(stack.Count > 1 ? stack[stack.Count - 2] : CurrentTab))
+            {
+                return;
+            }
+
             AppScreen top = stack[stack.Count - 1];
             stack.RemoveAt(stack.Count - 1);
 

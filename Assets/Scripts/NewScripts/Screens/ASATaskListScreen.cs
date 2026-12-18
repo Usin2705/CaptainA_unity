@@ -116,6 +116,13 @@ namespace SaySuomi.Screens
             UserEvents.SessionTimedOut -= ShowHomeAfterTimeout;
         }
 
+        // Selecting the Advanced tab closes an open form without leaving the task list, so
+        // the missing form opens again here.
+        public override void OnReselected()
+        {
+            onboarding.ShowIfNeeded();
+        }
+
         private void SendOverallFeedback()
         {
             var overallRating = overallRatingOptions.ActiveToggles().FirstOrDefault();
@@ -184,7 +191,12 @@ namespace SaySuomi.Screens
         // The task buttons differ only by index.
         private void OpenTask(int taskIndex)
         {
-            Navigator.GetManager().Push<ASATaskScreen>().DisplayTask(taskIndex);
+            // Null when onboarding is not complete, and the task list shows the forms instead.
+            ASATaskScreen taskScreen = Navigator.GetManager().Push<ASATaskScreen>();
+            if (taskScreen != null)
+            {
+                taskScreen.DisplayTask(taskIndex);
+            }
         }
 
         private void OverallFeedback()
