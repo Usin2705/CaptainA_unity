@@ -219,10 +219,7 @@ namespace SaySuomi.Screens
             accuracyFeedback = new FeedbackAutoSend(networkManager, "result_accuracy");
             understandingFeedback = new FeedbackAutoSend(networkManager, "result_understanding");
 
-            accuracyFeedback.Attach(
-                accuracyQuestion.Ratings,
-                () => accuracyQuestion.Comment.text
-            );
+            accuracyFeedback.Attach(accuracyQuestion.Ratings, () => accuracyQuestion.Comment.text);
             understandingFeedback.Attach(
                 understandingQuestion.Ratings,
                 () => understandingQuestion.Comment.text

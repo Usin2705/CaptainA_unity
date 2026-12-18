@@ -1,6 +1,6 @@
 # Legacy GPT vision grading (`GPTRatingVision`)
 
-This documents a coroutine removed from `Assets/Scripts/Managers/NetworkManager.cs`, so
+This documents a coroutine removed from `Assets/Scripts/Legacy/Managers/NetworkManager.cs`, so
 that the reason it went is recorded and so it can be restored deliberately rather than
 rediscovered by accident.
 

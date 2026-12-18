@@ -4,7 +4,7 @@ How the app moves from the old panels to the new navigation system.
 
 > **Status: ready for final checks.** Stages 1 to 5 have passed in Unity, with server paths
 > tested against the fake server only. `MainScene` and the original scripts have only had their
-> namespaces changed, and otherwise stay untouched until cutover.
+> namespaces and folders changed, and otherwise stay untouched until cutover.
 
 | Stage                                          | Code                 | Scene work | Play mode check                 |
 | ---------------------------------------------- | -------------------- | ---------- | ------------------------------- |
@@ -24,9 +24,9 @@ How the app moves from the old panels to the new navigation system.
 
 ## Approach
 
-The new system is built in `TESTING_SCENE`, with its scripts in
-`Assets/Scripts/NewScripts/`. The old and new scripts compile side by side, and the old
-ones keep running in `MainScene`, which remains the only build scene. Avoid feature work
+The new system is built in `TESTING_SCENE`, with its scripts in `Assets/Scripts/`. The scripts that
+only the old UI uses are in `Assets/Scripts/Legacy/`. The old and new scripts compile side by side,
+and the old ones keep running in `MainScene`, which remains the only build scene. Avoid feature work
 in the old scripts and `MainScene` until cutover, or the changes must be copied across by
 hand.
 
@@ -34,7 +34,8 @@ hand.
 
 These apply on top of the [Coding Standards](CODING_STANDARDS.md), until cutover:
 
-- **Location:** new and changed scripts go in `Assets/Scripts/NewScripts/`.
+- **Location:** new scripts go in the folder of their namespace in `Assets/Scripts/`, never in
+  `Legacy`.
 - **Namespace:** each folder has its own namespace, listed in the
   [Coding Standards](CODING_STANDARDS.md#namespaces). The old scripts are in `SaySuomi.Legacy`, so a
   new script cannot pick up an old class such as `NetworkManager` by accident. Do not import
@@ -44,8 +45,8 @@ These apply on top of the [Coding Standards](CODING_STANDARDS.md), until cutover
   and `Secret`, are not in `SaySuomi.Legacy`. Moving them would mean importing it in the new scripts.
 - **User behaviour events:** these scripts are in `SaySuomi.UserBehaviour`, and their JSON writer is
   in `SaySuomi.Utils`, not `SaySuomi.Legacy`, because the new screens will use them.
-- **Formatting:** run CSharpier from `Assets/Scripts/NewScripts/`, not the repository root, so the
-  original scripts stay untouched. Run Prettier from `docs/NEW/`, so the existing documents do too.
+- **Formatting:** run CSharpier from the folder that was changed, not the repository root, so the
+  scripts in `Legacy` stay untouched. Run Prettier from `docs/NEW/`, so the existing documents do too.
 
 ## Stages
 
@@ -262,9 +263,9 @@ This happens only on explicit go-ahead:
    [backend checks](#checks-waiting-on-the-backend) against the real server, and test on an Android
    device, including back, recording, transitions and exiting the app.
 2. Make `TESTING_SCENE` the build scene.
-3. Delete the scripts in `SaySuomi.Legacy` and move the contents of `NewScripts` as needed. Keep the
-   old classes that stayed global, because the new scripts use them, and the scripts in
-   `SaySuomi.UserBehaviour` and `SaySuomi.Utils`. Remove
+3. Delete `MainScene`, `Assets/Scripts/Legacy/` and `Assets/Prefabs/Legacy/`. The new UI uses nothing
+   in them. Delete `Assets/Resources/ScriptableObjects/Words/` too, because its assets need `SOword`
+   and no script loads them. Remove
    `Const.FLASH_CARD_DICT` at the same time, because only `CardDeckPanel` still uses it.
 4. Merge `docs/NEW/` with `docs/`, including replacing `docs/USER_BEHAVIOUR.md` with its
    updated copy.

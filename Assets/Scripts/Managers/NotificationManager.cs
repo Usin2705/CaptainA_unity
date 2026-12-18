@@ -9,7 +9,7 @@ using Unity.Notifications.Android;
 using Unity.Notifications.iOS;
 #endif // UNITY_IOS
 
-namespace SaySuomi.Legacy
+namespace SaySuomi.Managers
 {
     public class NotificationManager : MonoBehaviour
     {

@@ -18,15 +18,17 @@ ruff format .                     # Python
 The root namespace is `SaySuomi`. Each script belongs to it or to a namespace below it, named after
 the relevant area of the application:
 
-| Folder        | Namespace              | Contains                                                                          |
-| ------------- | ---------------------- | --------------------------------------------------------------------------------- |
-| `Navigation`  | `SaySuomi.Navigation`  | `Navigator`, the base screens and the tab bar                                     |
-| `Screens`     | `SaySuomi.Screens`     | Screens and the classes that support them                                         |
-| `Modals`      | `SaySuomi.Modals`      | Modals                                                                            |
-| `Managers`    | `SaySuomi.Managers`    | Audio, the server and their data classes                                          |
-| `Performance` | `SaySuomi.Performance` | Settings that keep the app smooth in every build, such as the frame rate cap      |
-| `Diagnostics` | `SaySuomi.Diagnostics` | Tools that run only in the Editor and development builds, such as the FPS counter |
-| `Editor`      | `SaySuomi.EditorTools` | Tools that run only in the Unity Editor                                           |
+| Folder          | Namespace                | Contains                                                                          |
+| --------------- | ------------------------ | --------------------------------------------------------------------------------- |
+| `Navigation`    | `SaySuomi.Navigation`    | `Navigator`, the base screens and the tab bar                                     |
+| `Screens`       | `SaySuomi.Screens`       | Screens and the classes that support them                                         |
+| `Modals`        | `SaySuomi.Modals`        | Modals                                                                            |
+| `Managers`      | `SaySuomi.Managers`      | Audio, the server and their data classes                                          |
+| `Performance`   | `SaySuomi.Performance`   | Settings that keep the app smooth in every build, such as the frame rate cap      |
+| `Diagnostics`   | `SaySuomi.Diagnostics`   | Tools that run only in the Editor and development builds, such as the FPS counter |
+| `UserBehaviour` | `SaySuomi.UserBehaviour` | The events that record how the app is used                                        |
+| `Editor`        | `SaySuomi.EditorTools`   | Tools that run only in the Unity Editor                                           |
+| `Legacy`        | `SaySuomi.Legacy`        | Scripts that only the old UI uses. Nothing new goes here.                         |
 
 `SaySuomi.Editor` is avoided because that namespace would hide
 [`UnityEditor.Editor`](https://docs.unity3d.com/6000.5/Documentation/ScriptReference/Editor.html).

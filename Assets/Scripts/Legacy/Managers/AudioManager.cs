@@ -6,16 +6,15 @@ using UnityEngine.UI;
 using UnityEngine.Android;
 #endif
 
-namespace SaySuomi.Managers
+namespace SaySuomi.Legacy
 {
     public class AudioManager : MonoBehaviour
     {
-        private static AudioManager audioManager;
+        static AudioManager audioManager;
 
         [SerializeField]
-        private AudioClip recordNotif;
-
-        private AudioSource audioSource;
+        AudioClip recordNotif;
+        AudioSource audioSource;
 
         private AudioClip replayClip;
 
@@ -23,18 +22,16 @@ namespace SaySuomi.Managers
         // polling both address the same device the whole way through.
         private string recordingDevice;
 
-        private Coroutine pendingStart;
-
         // The replay handler this class added, and the button it went on. Kept so it can be
         // taken off again: LoadAudioClip runs once per recording, and without this each run
         // left another copy behind. Two copies means two Stop-then-Play pairs in one frame,
         // which is audible as a stutter, and it got worse with every recording in a session.
-        // FreestyleScreen happened to be safe only because it clears the button first; ASATaskScreen did
+        // MainPanel happened to be safe only because it clears the button first; ASAPanel did
         // not, so the leak lived there.
         private Button replayButton;
         private UnityEngine.Events.UnityAction replayHandler;
 
-        private void Awake()
+        void Awake()
         {
             // Destroy existing AudioManager(s) to avoid duplicates
             if (audioManager != null)
@@ -107,30 +104,80 @@ namespace SaySuomi.Managers
             //The new notification sound is just 0.3f long
             //Invoke(nameof(RecordSound), 0.31f);
             // audioSource.Stop();
-            pendingStart = StartCoroutine(StartRecordingSafe(lengthSec, onStarted));
+            StartCoroutine(StartRecordingSafe(lengthSec, onStarted));
         }
 
-        /// <summary>
-        /// Abandons a recording without keeping it. Also stops a start still in its delay, which
-        /// would otherwise open the microphone after this and leave it running.
-        /// </summary>
-        public void CancelRecording()
+        IEnumerator StartRecordingSafe(int lengthSec, System.Action<bool> onStarted)
         {
-            if (pendingStart != null)
+            audioSource.Stop();
+
+            yield return new WaitForSeconds(0.3f);
+
+            if (!RecordSound(lengthSec))
             {
-                StopCoroutine(pendingStart);
-                pendingStart = null;
+                onStarted?.Invoke(false);
+                yield break;
             }
 
-            if (recordingDevice != null)
+            // Microphone.Start having returned is not the same as the microphone running. It
+            // hands back a clip straight away and the device fills it later, so reporting
+            // "started" here used to be a guess - and the samples sitting in the clip until the
+            // device caught up are what the first recordings played back as a click.
+            //
+            // GetPosition moving off zero is the device's own signal that it is delivering.
+            float deadline = Time.realtimeSinceStartup + Const.MIC_START_TIMEOUT_SECS;
+
+            while (Microphone.GetPosition(recordingDevice) <= 0)
             {
-                Microphone.End(recordingDevice);
+                if (Time.realtimeSinceStartup > deadline)
+                {
+                    Debug.LogError(
+                        $"Microphone '{recordingDevice}' never produced a sample within "
+                            + $"{Const.MIC_START_TIMEOUT_SECS}s - giving up rather than counting "
+                            + "down against a recording that is not happening."
+                    );
+
+                    Microphone.End(recordingDevice);
+                    onStarted?.Invoke(false);
+                    yield break;
+                }
+
+                yield return null;
             }
+
+            onStarted?.Invoke(true);
         }
 
         public void StopReplaying()
         {
             audioSource.Stop();
+        }
+
+        /// <returns>True only if the microphone is now running.</returns>
+        bool RecordSound(int lengthSec)
+        {
+            // Never index Microphone.devices without checking it. It is empty whenever the
+            // permission has not been granted yet, and indexing [0] there throws
+            // IndexOutOfRangeException from inside a coroutine - which surfaces as the
+            // recording quietly never starting while the countdown runs.
+            if (!CanRecord())
+            {
+                Debug.LogError(
+                    "Cannot record: microphone permission not granted, or no input device. "
+                        + "Asking again - the user can grant it and retry."
+                );
+                RequestMicrophonePermission();
+                return false;
+            }
+
+            // Remembered rather than looked up again later. Stopping is addressed to a device
+            // by name, and re-reading devices[0] at that point assumes the list has not changed
+            // since - a headset unplugged mid-recording is enough to end the wrong one.
+            recordingDevice = Microphone.devices[0];
+
+            audioSource.clip = Microphone.Start(recordingDevice, false, lengthSec, Const.FREQUENCY);
+
+            return audioSource.clip != null;
         }
 
         public void PlayAudioClip(AudioClip audioClip)
@@ -149,8 +196,8 @@ namespace SaySuomi.Managers
         // This is the one we have been using so far
         public void GetAudioAndPost_ASA(
             POSTType postType,
-            int taskId,
-            System.Action<bool> OnServerDone = null
+            string transcript,
+            System.Action OnServerDone = null
         )
         {
             Microphone.End("");
@@ -160,17 +207,23 @@ namespace SaySuomi.Managers
             StartCoroutine(
                 NetworkManager
                     .GetManager()
-                    .ServerPost_ASA(postType, taskId, wavBuffer, OnServerDone)
+                    .ServerPost_ASA(postType, transcript, wavBuffer, OnServerDone)
             );
         }
 
         // Stop recording and post the audio to the legacy pronunciation server.
-        // Used by the sentence exercise (FreestyleScreen) and flashcard practice (FlashcardSessionScreen).
-        // Each screen shows the result itself, reading NetworkManager.asrResult when
-        // OnServerDone reports true and NetworkManager.lastError when it reports false.
+        // Used by the sentence exercise (MainPanel) and flashcard practice (SuperMemoPanel).
+        // There used to be two overloads of this, one per panel, differing only in how they
+        // passed their text fields around; they are merged - see NetworkManager.ServerPost
+        // for what was reconciled. The panel owns its own error label and reads
+        // NetworkManager.lastError when OnServerDone reports false.
         public void GetAudioAndPost(
             POSTType postType,
             string transcript,
+            TMPro.TextMeshProUGUI resultText,
+            TMPro.TextMeshProUGUI debugText = null,
+            GameObject warningImageGO = null,
+            GameObject resultPanelGO = null,
             System.Action<bool> OnServerDone = null
         )
         {
@@ -181,7 +234,16 @@ namespace SaySuomi.Managers
             StartCoroutine(
                 NetworkManager
                     .GetManager()
-                    .ServerPost(postType, transcript, wavBuffer, OnServerDone)
+                    .ServerPost(
+                        postType,
+                        transcript,
+                        wavBuffer,
+                        resultText,
+                        debugText,
+                        warningImageGO,
+                        resultPanelGO,
+                        OnServerDone
+                    )
             );
         }
 
@@ -189,14 +251,20 @@ namespace SaySuomi.Managers
         // the recording for Whisper transcription and GPT scoring, and nothing reached it once
         // that panel stopped being attached to anything. See docs/legacy_gpt_vision.md.
 
-        public void GetAudioAndNG(string number, System.Action<bool> OnServerDone = null)
+        public void GetAudioAndNG(
+            string number,
+            GameObject textErrorGO,
+            TMPro.TextMeshProUGUI resultTextTMP
+        )
         {
             Microphone.End("");
             byte[] wavBuffer = SavWav.GetWav(audioSource.clip, out uint length, trim: true);
             SavWav.Save(Const.NUMBERGAME_FILENAME, audioSource.clip, trim: true); // for debug purpose
 
             StartCoroutine(
-                NetworkManager.GetManager().NumberGamePost(number, wavBuffer, OnServerDone)
+                NetworkManager
+                    .GetManager()
+                    .NumberGamePost(number, wavBuffer, textErrorGO, resultTextTMP)
             );
         }
 
@@ -242,6 +310,37 @@ namespace SaySuomi.Managers
 
             SavWav.Save(Const.ASA_FILENAME, audioSource.clip, trim: true);
             return true;
+        }
+
+        /// <summary>
+        /// Silences the first Const.MIC_WARMUP_DISCARD_MS of a finished recording.
+        ///
+        /// Silenced rather than cut out, because SavWav's trim already drops leading silence -
+        /// so zeroing the head makes the existing pass remove it, instead of adding a second
+        /// place where the start of the audio is decided.
+        ///
+        /// This is what actually removes the click. Waiting for the device to deliver its
+        /// first sample proves it is awake; it says nothing about whether the frames it
+        /// produced while waking are worth keeping.
+        /// </summary>
+        ///
+        /// <param name="capturedSamples">
+        /// How much the device really wrote. Guards the case where the whole recording is
+        /// shorter than the discard window - a very quick stop would otherwise be wiped out
+        /// entirely and read as "nothing was recorded".
+        /// </param>
+        private static void DiscardMicWarmUp(AudioClip clip, int capturedSamples)
+        {
+            int warmUpSamples = Const.FREQUENCY * Const.MIC_WARMUP_DISCARD_MS / 1000;
+
+            if (warmUpSamples <= 0 || capturedSamples <= warmUpSamples)
+            {
+                return;
+            }
+
+            // Zero-initialised by C#, so writing it over the head IS the silencing.
+            float[] silence = new float[warmUpSamples * clip.channels];
+            clip.SetData(silence, 0);
         }
 
         public IEnumerator LoadAudioClip(string filename, GameObject replayButtonGO)
@@ -292,7 +391,7 @@ namespace SaySuomi.Managers
                         {
                             // Take the previous one off before adding another. Not
                             // RemoveAllListeners: the panel owning this button has its own
-                            // handler on it - ASATaskScreen drives the replay progress bar from
+                            // handler on it - ASAPanel drives the replay progress bar from
                             // one - and clearing the lot would silently break that.
                             if (replayButton != null && replayHandler != null)
                             {
@@ -310,105 +409,6 @@ namespace SaySuomi.Managers
 
                 yield break;
             }
-        }
-
-        /// <summary>
-        /// Silences the first Const.MIC_WARMUP_DISCARD_MS of a finished recording.
-        ///
-        /// Silenced rather than cut out, because SavWav's trim already drops leading silence -
-        /// so zeroing the head makes the existing pass remove it, instead of adding a second
-        /// place where the start of the audio is decided.
-        ///
-        /// This is what actually removes the click. Waiting for the device to deliver its
-        /// first sample proves it is awake; it says nothing about whether the frames it
-        /// produced while waking are worth keeping.
-        /// </summary>
-        ///
-        /// <param name="capturedSamples">
-        /// How much the device really wrote. Guards the case where the whole recording is
-        /// shorter than the discard window - a very quick stop would otherwise be wiped out
-        /// entirely and read as "nothing was recorded".
-        /// </param>
-        private static void DiscardMicWarmUp(AudioClip clip, int capturedSamples)
-        {
-            int warmUpSamples = Const.FREQUENCY * Const.MIC_WARMUP_DISCARD_MS / 1000;
-
-            if (warmUpSamples <= 0 || capturedSamples <= warmUpSamples)
-            {
-                return;
-            }
-
-            // Zero-initialised by C#, so writing it over the head IS the silencing.
-            float[] silence = new float[warmUpSamples * clip.channels];
-            clip.SetData(silence, 0);
-        }
-
-        private IEnumerator StartRecordingSafe(int lengthSec, System.Action<bool> onStarted)
-        {
-            audioSource.Stop();
-
-            yield return new WaitForSeconds(0.3f);
-
-            if (!RecordSound(lengthSec))
-            {
-                onStarted?.Invoke(false);
-                yield break;
-            }
-
-            // Microphone.Start having returned is not the same as the microphone running. It
-            // hands back a clip straight away and the device fills it later, so reporting
-            // "started" here used to be a guess - and the samples sitting in the clip until the
-            // device caught up are what the first recordings played back as a click.
-            //
-            // GetPosition moving off zero is the device's own signal that it is delivering.
-            float deadline = Time.realtimeSinceStartup + Const.MIC_START_TIMEOUT_SECS;
-
-            while (Microphone.GetPosition(recordingDevice) <= 0)
-            {
-                if (Time.realtimeSinceStartup > deadline)
-                {
-                    Debug.LogError(
-                        $"Microphone '{recordingDevice}' never produced a sample within "
-                            + $"{Const.MIC_START_TIMEOUT_SECS}s - giving up rather than counting "
-                            + "down against a recording that is not happening."
-                    );
-
-                    Microphone.End(recordingDevice);
-                    onStarted?.Invoke(false);
-                    yield break;
-                }
-
-                yield return null;
-            }
-
-            onStarted?.Invoke(true);
-        }
-
-        /// <returns>True only if the microphone is now running.</returns>
-        private bool RecordSound(int lengthSec)
-        {
-            // Never index Microphone.devices without checking it. It is empty whenever the
-            // permission has not been granted yet, and indexing [0] there throws
-            // IndexOutOfRangeException from inside a coroutine - which surfaces as the
-            // recording quietly never starting while the countdown runs.
-            if (!CanRecord())
-            {
-                Debug.LogError(
-                    "Cannot record: microphone permission not granted, or no input device. "
-                        + "Asking again - the user can grant it and retry."
-                );
-                RequestMicrophonePermission();
-                return false;
-            }
-
-            // Remembered rather than looked up again later. Stopping is addressed to a device
-            // by name, and re-reading devices[0] at that point assumes the list has not changed
-            // since - a headset unplugged mid-recording is enough to end the wrong one.
-            recordingDevice = Microphone.devices[0];
-
-            audioSource.clip = Microphone.Start(recordingDevice, false, lengthSec, Const.FREQUENCY);
-
-            return audioSource.clip != null;
         }
     }
 }
