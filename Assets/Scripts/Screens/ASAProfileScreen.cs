@@ -20,6 +20,15 @@ namespace SaySuomi.Screens
         // server: set it higher only once a server that sends those ranks exactly is live.
         private const int ExactRankUpTo = 3;
 
+        private const float RevealSeconds = 0.3f;
+        private const float RingSeconds = 0.8f;
+        private const float CopyFlashSeconds = 0.6f;
+
+        // Long enough for the tab slide and the modal to finish, so a fast reply cuts neither short.
+        private const float MinLoadingSeconds = 0.5f;
+
+        private static readonly Color CopyFlashColor = new Color32(26, 89, 242, 255);
+
         private static readonly Guid Table = new Guid("850ceabc4262bb1acb39b8a91b2fcf93");
 
         [Header("Profile: Level")]
@@ -88,7 +97,11 @@ namespace SaySuomi.Screens
         [SerializeField]
         private GameObject onboardingNeededPopUpGO;
 
-        [Tooltip("Hidden while the popup above is open: everything here but the top panel.")]
+        [Tooltip("Opens the task list, which then opens the form that is missing.")]
+        [SerializeField]
+        private Button onboardingContinueButton;
+
+        [Tooltip("Hidden while the modal above is open: everything here but the top panel.")]
         [SerializeField]
         private GameObject[] hiddenUntilOnboarded;
 
@@ -116,6 +129,10 @@ namespace SaySuomi.Screens
         [Tooltip("Shows the learner's user ID.")]
         [SerializeField]
         private TMP_Text guidTextGO;
+
+        [Tooltip("On the parent of the user ID text. Copies the ID, like the Copy button.")]
+        [SerializeField]
+        private Button guidFieldButton;
 
         [SerializeField]
         private Button guidCopyButton;
@@ -218,10 +235,21 @@ namespace SaySuomi.Screens
 
         private LocalizedTextHelper profileErrorHelper;
 
+        private readonly List<CanvasGroup> contentGroups = new List<CanvasGroup>();
+
+        private Image levelRing;
+        private Color guidColor;
+
+        private Coroutine ringAnimation;
+        private Coroutine revealAnimation;
+        private Coroutine copyFlash;
+
         // The last profile response, and the TasksSent count it was fetched at. Null when
-        // there is none to show again, so the next visit fetches.
+        // there is none to show again.
         private string loadedJson;
         private int loadedAtTasksSent;
+
+        private float loadingShownAt;
 
         private string guid;
 
@@ -234,6 +262,10 @@ namespace SaySuomi.Screens
         // hidden while it is. Filling the value in is all that is needed to bring them back.
         private static bool LevelChangeConfigured =>
             !string.IsNullOrEmpty(Secret.ASA_SET_LEVEL_URL);
+
+        // Only a new task can move the comparison.
+        private bool NeedsLoad =>
+            loadedJson == null || loadedAtTasksSent != PlayerPrefs.GetInt("TasksSent", 0);
 
         public override bool IsTabRoot => true;
 
@@ -259,11 +291,29 @@ namespace SaySuomi.Screens
             rankUnavailableNotice = new LocalizedString(Table, 20288265871360);
             rankUnavailableGeneralNotice = new LocalizedString(Table, 20790462472192);
 
+            levelRing = levelBarGO.GetComponent<Image>();
+            guidColor = guidTextGO.color;
+
+            // Fades the content, except the settings button: it works without a loaded profile.
+            ScrollRect scrollRect = GetComponent<ScrollRect>();
+            foreach (Transform item in scrollRect.content)
+            {
+                if (item != settingsButton.transform)
+                {
+                    contentGroups.Add(item.gameObject.AddComponent<CanvasGroup>());
+                }
+            }
+
             Navigator navigator = Navigator.GetManager();
 
+            ButtonWiring.Replace(
+                onboardingContinueButton,
+                () => navigator.SelectTab(navigator.Get<ASATaskListScreen>())
+            );
             ButtonWiring.Replace(settingsButton, () => navigator.Open(settingsModal));
             ButtonWiring.Replace(settingsBackButton, () => navigator.Back());
-            ButtonWiring.Replace(guidCopyButton, () => GUIUtility.systemCopyBuffer = guid);
+            ButtonWiring.Replace(guidFieldButton, CopyGuid);
+            ButtonWiring.Replace(guidCopyButton, CopyGuid);
             ButtonWiring.Replace(deleteDataButton, OpenDeleteConfirm);
             ButtonWiring.Replace(
                 deleteCancelButtonGO.GetComponent<Button>(),
@@ -286,8 +336,7 @@ namespace SaySuomi.Screens
             profileLoadingModal.Dismissible = false;
 
             // The profile has nothing to show behind it, so closing it leaves the tab, as
-            // closing an unfinished consent or background form does. It has no button: back
-            // and a tap on the dim are the ways out.
+            // closing an unfinished consent or background form does.
             onboardingNeededModal = ModalScreen.Attach(onboardingNeededPopUpGO);
             onboardingNeededModal.OnBack = () =>
             {
@@ -299,7 +348,7 @@ namespace SaySuomi.Screens
             deleteConfirmModal = ModalScreen.Attach(deleteConfirmPopupGO);
             feedbackModal = ModalScreen.Attach(feedbackPopUpGO);
 
-            // Cancelled, this returns to the settings popup underneath. Deleted, there is no
+            // Cancelled, this returns to the settings modal underneath. Deleted, there is no
             // account left to show a profile or a guid for, so everything closes and the learner
             // goes to Home, rather than back to numbers that no longer belong to anyone.
             deleteConfirmModal.OnBack = () =>
@@ -318,7 +367,7 @@ namespace SaySuomi.Screens
             UpdateSendButton();
 
             ScrollDepthReporter.Attach(
-                GetComponent<ScrollRect>(),
+                scrollRect,
                 depth => UserEvents.Track(new ProfilePanelScrolled(depth))
             );
         }
@@ -342,15 +391,18 @@ namespace SaySuomi.Screens
             guid = PlayerPrefs.GetString("UserGuid");
             guidTextGO.text = guid;
 
-            // Only a new task can move the comparison, so the server is asked again only once
-            // one has been sent. Otherwise the last response is drawn again rather than left as
-            // it was, because OnDisable stopped its text following the language and may have
-            // cut the ring's animation short.
-            if (loadedJson != null && loadedAtTasksSent == PlayerPrefs.GetInt("TasksSent", 0))
+            // Earlier stats stay behind the loading modal. With none, the content is hidden, as it
+            // still has the scene's placeholder values.
+            if (loadedJson != null)
             {
-                ShowStats(loadedJson);
+                ShowStats(loadedJson, animate: false);
             }
             else
+            {
+                HideContent();
+            }
+
+            if (NeedsLoad)
             {
                 LoadProfile();
             }
@@ -379,15 +431,22 @@ namespace SaySuomi.Screens
             rankPositionHelper?.ClearText();
             rankTopPositionHelper?.ClearText();
             insufficientDataHelper?.ClearText();
+
+            // Disabling the screen stops its coroutines, which may leave the flash half done.
+            guidTextGO.color = guidColor;
         }
 
-        // Selecting the Profile tab closes the popup without leaving the profile, so it opens
-        // again here rather than leaving an empty profile.
+        // Selecting the Profile tab closes the modal without leaving the profile, so it opens
+        // again here rather than leaving an empty profile. After a failed load, it tries again.
         public override void OnReselected()
         {
             if (!ASAOnboarding.IsComplete)
             {
                 Navigator.GetManager().Open(onboardingNeededModal);
+            }
+            else if (NeedsLoad)
+            {
+                LoadProfile();
             }
         }
 
@@ -410,13 +469,20 @@ namespace SaySuomi.Screens
         /// The ring is never hidden: it is the frame around the grade letter, and taking it
         /// away leaves the badge looking broken.
         /// </summary>
-        public void UpdateLevelBar(Stats user)
+        private void UpdateLevelBar(Stats user, bool animate)
         {
             levelBarGO.SetActive(true);
 
             // Clamped because percentile defaults to -1 for "absent", and a negative fill
             // would silently render as empty rather than as the missing value it is.
-            StartCoroutine(AnimateLevelBar(Mathf.Clamp01(user.percentile)));
+            float from = levelRing.fillAmount;
+            float target = Mathf.Clamp01(user.percentile);
+
+            Animate(
+                ref ringAnimation,
+                animate ? RingSeconds : 0f,
+                t => levelRing.fillAmount = Mathf.Lerp(from, target, t)
+            );
         }
 
         /// <summary>
@@ -585,11 +651,22 @@ namespace SaySuomi.Screens
         /// that rather than on percentile == -1, which cannot be told apart from a genuine
         /// bottom-of-cohort result.
         /// </summary>
-        private void ShowStats(string json)
+        private void ShowStats(string json, bool animate)
         {
+            // First, so an unreadable reply throws before anything is shown.
+            Stats stats = JsonUtility.FromJson<Stats>(json);
+
+            // A solid ring is not a position, so the ring does not animate from it.
+            if (insufficientDataNoticeGO.activeSelf)
+            {
+                levelRing.fillAmount = 0f;
+            }
+
             // The full panel first. NotEnoughTasks hides parts of it, and a reload after a level
             // change can go from that to a ranked result without OnEnable running in between.
             levelBarGO.SetActive(true);
+            levelTextGO.SetActive(true);
+            levelDescriptionTextGO.SetActive(true);
             revertLevelButtonGO.SetActive(true);
             advanceLevelButtonGO.SetActive(true);
             performanceInfo.SetActive(true);
@@ -597,7 +674,7 @@ namespace SaySuomi.Screens
             feedbackButtonGO.SetActive(true);
             insufficientDataNoticeGO.SetActive(false);
 
-            Stats stats = JsonUtility.FromJson<Stats>(json);
+            RevealContent(animate);
 
             if (!string.IsNullOrEmpty(stats.status) || stats.percentile == -1f)
             {
@@ -606,7 +683,7 @@ namespace SaySuomi.Screens
             }
 
             UpdateText(stats);
-            UpdateLevelBar(stats);
+            UpdateLevelBar(stats, animate);
             ShowButtons(stats);
         }
 
@@ -682,15 +759,7 @@ namespace SaySuomi.Screens
             levelTextGO.SetActive(hasLevel);
             levelDescriptionTextGO.SetActive(hasLevel);
 
-            // The ring is never hidden - it frames the grade letter, and taking it away leaves
-            // the badge looking broken on exactly the screens where the learner is told least.
-            //
-            // Solid, because these three responses carry no percentile at all: there is no
-            // comparison behind them, so there is nothing to fill it to. Note this is the one
-            // place the ring is not a position - a fill-type Image at 0 renders as nothing,
-            // which would be indistinguishable from hiding it.
-            levelBarGO.SetActive(true);
-            levelBarGO.GetComponent<Image>().fillAmount = 1f;
+            ShowNoticeInsteadOfStats();
 
             RememberLevel(user.cefr_level);
 
@@ -702,6 +771,31 @@ namespace SaySuomi.Screens
             // Advance does not. It is earned from a percentile, and there is no percentile on
             // any of these responses.
             advanceLevelButtonGO.SetActive(false);
+        }
+
+        /// <summary>Shows why the request failed in place of a profile that never loaded.</summary>
+        private void ShowLoadFailure()
+        {
+            insufficientDataHelper ??= new LocalizedTextHelper(insufficientDataNotice);
+            ServerNotices.Show(insufficientDataHelper, NetworkManager.GetManager().LastError);
+
+            // The level may have just changed, so neither it nor a step from it is known.
+            levelTextGO.SetActive(false);
+            levelDescriptionTextGO.SetActive(false);
+            revertLevelButtonGO.SetActive(false);
+            advanceLevelButtonGO.SetActive(false);
+
+            ShowNoticeInsteadOfStats();
+            RevealContent(animate: true);
+        }
+
+        private void ShowNoticeInsteadOfStats()
+        {
+            // The ring is never hidden, because it frames the grade letter. It is solid here, as
+            // there is no comparison to fill it to and an empty one looks hidden.
+            levelBarGO.SetActive(true);
+            Animate(ref ringAnimation, 0f, t => levelRing.fillAmount = t);
+
             performanceInfo.SetActive(false);
             rankInfo.SetActive(false);
             feedbackButtonGO.SetActive(false);
@@ -714,43 +808,58 @@ namespace SaySuomi.Screens
         }
 
         /// <summary>
-        /// Fetches the profile behind the loading popup, then shows it. Whatever was loaded
-        /// before is dropped first, so a request that fails is tried again on the next visit.
+        /// Fetches the profile behind the loading modal, then shows it. Earlier stats stay if the
+        /// request fails, and the next visit tries again.
         ///
         /// Runs on NetworkManager rather than on this screen, so the request outlives the screen
-        /// being switched off. The popup stops the learner leaving while it waits.
+        /// being switched off. The modal stops the learner leaving while it waits.
         /// </summary>
         private void LoadProfile()
         {
-            loadedJson = null;
-            int tasksSent = PlayerPrefs.GetInt("TasksSent", 0);
-
             ShowProfileLoading();
+            NetworkManager.GetManager().StartCoroutine(FetchAndShowProfile());
+        }
 
-            NetworkManager network = NetworkManager.GetManager();
+        private IEnumerator FetchAndShowProfile()
+        {
+            int tasksSent = PlayerPrefs.GetInt("TasksSent", 0);
+            string json = null;
 
-            network.StartCoroutine(
-                network.FetchProfile(json =>
+            yield return NetworkManager.GetManager().FetchProfile(reply => json = reply);
+
+            while (Time.unscaledTime - loadingShownAt < MinLoadingSeconds)
+            {
+                yield return null;
+            }
+
+            if (json == null)
+            {
+                ShowProfileError();
+                if (loadedJson == null)
                 {
-                    if (json == null)
-                    {
-                        ShowProfileError();
-                        return;
-                    }
+                    ShowLoadFailure();
+                }
 
-                    loadedJson = json;
-                    loadedAtTasksSent = tasksSent;
+                yield break;
+            }
 
-                    profileLoadingModal.Dismissible = true;
-                    Navigator.GetManager().Back();
+            profileLoadingModal.Dismissible = true;
+            Navigator.GetManager().Back();
 
-                    ShowStats(json);
-                })
-            );
+            ShowStats(json, animate: true);
+
+            loadedJson = json;
+            loadedAtTasksSent = tasksSent;
         }
 
         private void ShowProfileLoading()
         {
+            // Already open when a level change goes on to reload the profile.
+            if (!profileLoadingModal.gameObject.activeSelf)
+            {
+                loadingShownAt = Time.unscaledTime;
+            }
+
             profileLoadingModal.Dismissible = false;
             loadingIconGO.SetActive(true);
             profileLoadingErrorTextGO.SetActive(false);
@@ -758,7 +867,7 @@ namespace SaySuomi.Screens
             Navigator.GetManager().Open(profileLoadingModal);
         }
 
-        /// <summary>Shows the last failed request on the loading popup, with its back button.</summary>
+        /// <summary>Shows the last failed request on the loading modal, with its back button.</summary>
         private void ShowProfileError()
         {
             profileLoadingModal.Dismissible = true;
@@ -797,7 +906,7 @@ namespace SaySuomi.Screens
             Navigator.GetManager().Back();
         }
 
-        // The popup is reused, and the previous run may have left it in its finished state with
+        // The modal is reused, and the previous run may have left it in its finished state with
         // the confirm button hidden, so reset it every time.
         private void OpenDeleteConfirm()
         {
@@ -854,21 +963,74 @@ namespace SaySuomi.Screens
             deleteCancelButtonGO.GetComponent<Button>().interactable = interactable;
         }
 
-        private IEnumerator AnimateLevelBar(float target)
+        private void CopyGuid()
         {
-            float filled = 0f;
+            GUIUtility.systemCopyBuffer = guid;
 
-            while (filled < target)
+            Animate(
+                ref copyFlash,
+                CopyFlashSeconds,
+                t => guidTextGO.color = Color.Lerp(CopyFlashColor, guidColor, t * t)
+            );
+        }
+
+        private void HideContent()
+        {
+            Animate(ref revealAnimation, 0f, _ => SetContentAlpha(0f));
+            levelRing.fillAmount = 0f;
+        }
+
+        private void RevealContent(bool animate)
+        {
+            float from = contentGroups[0].alpha;
+
+            Animate(
+                ref revealAnimation,
+                animate && from < 1f ? RevealSeconds : 0f,
+                t => SetContentAlpha(Mathf.Lerp(from, 1f, t))
+            );
+        }
+
+        private void SetContentAlpha(float alpha)
+        {
+            foreach (CanvasGroup group in contentGroups)
             {
-                levelBarGO.GetComponent<Image>().fillAmount = filled;
-                filled += 0.01f;
+                group.alpha = alpha;
+                group.blocksRaycasts = alpha > 0f;
+            }
+        }
 
-                yield return null;
+        /// <summary>
+        /// Runs apply from 0 to 1 with an ease-out curve, replacing the animation in the same slot.
+        /// Goes straight to 1 for zero seconds, or while this screen is off.
+        /// </summary>
+        private void Animate(ref Coroutine slot, float seconds, Action<float> apply)
+        {
+            if (slot != null)
+            {
+                StopCoroutine(slot);
+                slot = null;
             }
 
-            // The loop overshoots by up to one step and then stops, leaving the ring a hair
-            // short of where it was asked to go. Pin it.
-            levelBarGO.GetComponent<Image>().fillAmount = target;
+            if (seconds <= 0f || !isActiveAndEnabled)
+            {
+                apply(1f);
+                return;
+            }
+
+            slot = StartCoroutine(Run());
+
+            IEnumerator Run()
+            {
+                for (float elapsed = 0f; elapsed < seconds; elapsed += Time.unscaledDeltaTime)
+                {
+                    float left = 1f - elapsed / seconds;
+                    apply(1f - left * left * left);
+                    yield return null;
+                }
+
+                apply(1f);
+            }
         }
 
         /// <summary>
@@ -950,7 +1112,7 @@ namespace SaySuomi.Screens
 
                         if (!stored)
                         {
-                            // The loading popup shows the failure with its own back button, and
+                            // The loading modal shows the failure with its own back button, and
                             // the profile underneath is untouched, so the user is still at the
                             // level they started from.
                             if (willSend)
@@ -963,7 +1125,8 @@ namespace SaySuomi.Screens
 
                         // Reloaded rather than applied locally. The cohort is a different set of
                         // people now, so the rank and the percentile are different numbers, and
-                        // only the server knows them.
+                        // only the server knows them. The stored ones belong to the old level.
+                        loadedJson = null;
                         LoadProfile();
                     }
                 )

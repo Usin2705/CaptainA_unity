@@ -35,23 +35,23 @@ Every screen and modal in the app, and how they connect.
 | Results info          | `ModalScreen.Attach` | Results         | Closes                                                       |
 | Results dimension     | `ModalScreen.Attach` | Results         | Closes                                                       |
 | Results feedback      | `ModalScreen.Attach` | Results         | Closes                                                       |
-| Profile not available | `ModalScreen.Attach` | Profile         | Goes to Home                                                 |
+| Profile not available | `ModalScreen.Attach` | Profile         | Goes to Home; Continue goes to the task list                 |
 | Profile loading       | `LoadingModal`       | Profile         | Blocked until an error                                       |
 | Profile settings      | `ModalScreen.Attach` | Profile         | Closes                                                       |
 | Delete confirmation   | `ModalScreen.Attach` | Settings        | Closes, blocked while deleting. After deleting, goes to Home |
 | Profile feedback      | `ModalScreen.Attach` | Profile         | Closes                                                       |
 
 Freestyle, Flashcards, the task list, Progress and Phoneme each open their own instruction.
-Home opens the what's-new popup when `APP_VERSION` is higher than the version saved in
-`PREF_SEEN_VERSION`. Back leaves either popup unmarked, as closing one by navigation does
+Home opens the what's-new modal when `APP_VERSION` is higher than the version saved in
+`PREF_SEEN_VERSION`. Back leaves either modal unmarked, as closing one by navigation does
 today, so it shows again on the next visit. Only OK marks it as seen.
 
 ## Tabs and general screens
 
 The tab bar has Home, Practice, Advanced and Profile.
 
-Any tab can be selected from any screen, overlay or popup, and selecting one closes the
-overlays and popups. A popup waiting on the server, such as task or profile loading, blocks the
+Any tab can be selected from any screen, overlay or modal, and selecting one closes the
+overlays and modals. A modal waiting on the server, such as task or profile loading, blocks the
 tab bar until it can be closed. Back on a tab root goes to Home, and back on Home quits the app.
 
 ```mermaid
@@ -138,6 +138,7 @@ flowchart TD
     fresh -- "Yes, or nothing loaded yet" --> loading["Profile loading (modal)"]
     fresh -- "No" --> profile["Profile"]
 
+    unavailable -- "Continue" --> tasks["ASA task list, which opens the missing form"]
     unavailable -- "Back or dim" --> home["Home"]
     loading -- "Request succeeds" --> profile
     loading -- "Back after failure" --> profile
@@ -147,30 +148,39 @@ flowchart TD
 ```
 
 The profile is the Profile tab's root and checks the same two forms as the task list each time it
-opens. It does not open the forms itself. With either one missing there is no account to load, so
-only the top panel shows, behind the Profile not available popup, and none of the placeholder values
-do. Selecting the Profile tab while that popup is open closes it, so the profile opens it again.
+opens. It does not open the forms itself: Continue on the modal goes to the task list, which does.
+With either one missing there is no account to load, so only the top panel shows, behind the Profile
+not available modal, and none of the placeholder values do. Selecting the Profile tab while that
+modal is open closes it, so the profile opens it again.
 
 Otherwise it fetches the profile only when nothing is stored yet, or when `TasksSent` has changed
 since the last load, because only a new task moves the comparison. Each other visit draws the stored
-response again. A level change always fetches again, and deleting the account drops the stored
-response.
+response again, without animation. A level change always fetches again, and deleting the account
+drops the stored response.
+
+While it loads, the earlier profile stays behind the modal. With none stored, only the top panel and
+the settings button show, never the scene's placeholder values. The modal stays up for at least 0.5
+seconds, so a fast reply does not cut the tab slide short.
+
+If the request fails, the earlier profile stays. With none stored, a notice with the reason takes its
+place. Opening the profile again, or selecting its tab, tries again.
 
 ## Navigator calls
 
-| Situation                    | Call                                                |
-| ---------------------------- | --------------------------------------------------- |
-| Tab button                   | `SelectTab(tabRoot)`                                |
-| Home ASA or profile button   | `SelectTab(Get<T>())`                               |
-| Practice button              | `Push<T>()`                                         |
-| Home practice button         | `PushOnTab<T>(Get<PracticeScreen>())`               |
-| Open a deck                  | `Push<FlashcardSessionScreen>()`                    |
-| Session queue empty          | `PopTo<FlashcardsScreen>()`                         |
-| Open a task                  | `Push<ASATaskScreen>().DisplayTask(task)`           |
-| Open results                 | `Push<ASAResultsScreen>()`                          |
-| New Task                     | `PopTo<ASATaskListScreen>()`                        |
-| Back on results              | `HandleBack` calls `PopTo<ASATaskListScreen>()`     |
-| Profile request succeeds     | `Back()` closes the loading popup, then `ShowStats` |
-| Profile not available closes | `SelectTab(Get<HomeScreen>())`                      |
-| Account deleted              | `SelectTab(Get<HomeScreen>())`                      |
-| Survey due                   | `Open<SurveyModal>()`                               |
+| Situation                       | Call                                                |
+| ------------------------------- | --------------------------------------------------- |
+| Tab button                      | `SelectTab(tabRoot)`                                |
+| Home ASA or profile button      | `SelectTab(Get<T>())`                               |
+| Practice button                 | `Push<T>()`                                         |
+| Home practice button            | `PushOnTab<T>(Get<PracticeScreen>())`               |
+| Open a deck                     | `Push<FlashcardSessionScreen>()`                    |
+| Session queue empty             | `PopTo<FlashcardsScreen>()`                         |
+| Open a task                     | `Push<ASATaskScreen>().DisplayTask(task)`           |
+| Open results                    | `Push<ASAResultsScreen>()`                          |
+| New Task                        | `PopTo<ASATaskListScreen>()`                        |
+| Back on results                 | `HandleBack` calls `PopTo<ASATaskListScreen>()`     |
+| Profile request succeeds        | `Back()` closes the loading modal, then `ShowStats` |
+| Profile not available closes    | `SelectTab(Get<HomeScreen>())`                      |
+| Profile not available, Continue | `SelectTab(Get<ASATaskListScreen>())`               |
+| Account deleted                 | `SelectTab(Get<HomeScreen>())`                      |
+| Survey due                      | `Open<SurveyModal>()`                               |
