@@ -136,22 +136,9 @@ namespace SaySuomi.Screens
             // PlayerPrefs.SetInt("ConsentGiven", 0);
             // PlayerPrefs.Save();
 
-            // Check if the instruction for FreestyleScreen is already shown
             if (!PlayerPrefs.HasKey(Const.PREF_INS_MAIN))
             {
                 InstructionModal.Show(Const.PREF_INS_MAIN, Const.INSTRUCTION_MAIN);
-            }
-            // Check if the version updates summary is already shown
-            // This only show if the instruction is already shown avoid showing the instruction twice
-            // Also, this will check if the version is different from the last time
-            else if (PlayerPrefs.GetInt(Const.PREF_INS_MAIN) < Const.APP_VERSION)
-            {
-                // Show the instruction if the version is different from the last time
-                InstructionModal.Show(
-                    Const.PREF_INS_MAIN,
-                    Const.NEW_VERSION_TEXT,
-                    Const.APP_VERSION
-                );
             }
         }
 

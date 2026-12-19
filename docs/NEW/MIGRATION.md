@@ -221,8 +221,12 @@ See [Network responses](NAVIGATION.md#network-responses).
   `OnEnable` runs again on return. Today `CardDeckPanel` and others stay active.
 - **Tab bar:** stays usable while a popup is open, and selecting a tab closes the popup. It is
   blocked only while a popup waits on the server.
-- **First-run popup on Freestyle:** should appear at cold start. Today it appears to be
-  hidden by `PopUpManager.Start`.
+- **First-run popup on Freestyle:** appears the first time Freestyle opens. Today Freestyle
+  opens at cold start, where the popup appears to be hidden by `PopUpManager.Start`.
+- **What's-new popup:** opens on Home and is saved in its own setting, `PREF_SEEN_VERSION`.
+  Today it opens on Freestyle and shares `PREF_INS_MAIN` with the Freestyle instruction, so a
+  new learner sees it only on a second visit. Existing learners see the current message once
+  more.
 - **Back button:** the flashcard session and NumberGame now show one, in the top-left of their
   headers. They had none, which left iPhone users only the tab bar.
 - **Recording:** leaving Freestyle, a flashcard session or NumberGame cancels any recording,

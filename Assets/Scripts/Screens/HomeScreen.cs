@@ -1,3 +1,4 @@
+using SaySuomi.Modals;
 using SaySuomi.Navigation;
 using UnityEngine;
 using UnityEngine.UI;
@@ -35,6 +36,18 @@ namespace SaySuomi.Screens
                 numberGameButton,
                 () => OpenInPractice<NumberGameScreen>().SetTaskType(NGTaskType.EASY)
             );
+        }
+
+        private void OnEnable()
+        {
+            if (PlayerPrefs.GetInt(Const.PREF_SEEN_VERSION, 0) < Const.APP_VERSION)
+            {
+                InstructionModal.Show(
+                    Const.PREF_SEEN_VERSION,
+                    Const.NEW_VERSION_TEXT,
+                    Const.APP_VERSION
+                );
+            }
         }
 
         // These screens are tabs, so this selects them as the tab bar does and the bar follows.

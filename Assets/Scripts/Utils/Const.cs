@@ -314,6 +314,9 @@ public static class Const
     // popup closes, which would undo anything stored here.
     public const string PREF_SEEN_ADVANCED = "pref_seen_advanced";
 
+    // Highest APP_VERSION whose what's-new popup this user has acknowledged.
+    public const string PREF_SEEN_VERSION = "pref_seen_version";
+
     // =======================================================
 
     // ===================== FLASH CARD CONST =====================

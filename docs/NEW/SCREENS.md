@@ -42,8 +42,9 @@ Every screen and modal in the app, and how they connect.
 | Profile feedback      | `ModalScreen.Attach` | Profile         | Closes                                                       |
 
 Freestyle, Flashcards, the task list, Progress and Phoneme each open their own instruction.
-Back leaves an instruction unmarked, as closing one by navigation does today, so it shows
-again on the next visit. Only OK marks it as seen.
+Home opens the what's-new popup when `APP_VERSION` is higher than the version saved in
+`PREF_SEEN_VERSION`. Back leaves either popup unmarked, as closing one by navigation does
+today, so it shows again on the next visit. Only OK marks it as seen.
 
 ## Tabs and general screens
 
