@@ -16,6 +16,10 @@ namespace SaySuomi.Screens
         [SerializeField]
         private Button numberGameButton;
 
+        [Tooltip("Keep this last on the screen, below any practice added later.")]
+        [SerializeField]
+        private Button progressButton;
+
         public override bool IsTabRoot => true;
 
         protected override void Bind()
@@ -29,6 +33,10 @@ namespace SaySuomi.Screens
                 () => Navigator.GetManager().Push<FlashcardsScreen>()
             );
             ButtonWiring.Replace(numberGameButton, () => OnNumberGameButtonClicked());
+            ButtonWiring.Replace(
+                progressButton,
+                () => Navigator.GetManager().Push<ProgressScreen>()
+            );
         }
 
         private void OnNumberGameButtonClicked(NGTaskType taskType = NGTaskType.EASY)

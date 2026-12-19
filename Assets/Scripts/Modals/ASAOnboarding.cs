@@ -208,7 +208,7 @@ namespace SaySuomi.Modals
         private void LinkButtonPressed()
         {
             Application.OpenURL(
-                "https://aalto-speech.github.io/privacy-notices/saysuomi-privacy.html"
+                "https://www.helsinki.fi/en/projects/digitala-action/about/privacy-notice"
             );
         }
 

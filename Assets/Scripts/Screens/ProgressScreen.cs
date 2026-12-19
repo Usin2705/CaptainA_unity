@@ -19,12 +19,16 @@ namespace SaySuomi.Screens
         private GameObject content;
 
         [SerializeField]
+        private Button backButton;
+
+        [SerializeField]
         private Button infoButton;
 
         private List<GameObject> listItems = new List<GameObject>(); // To store item from scroll list and delete after inactive
 
         protected override void Bind()
         {
+            ButtonWiring.Replace(backButton, () => Navigator.GetManager().Back());
             ButtonWiring.Replace(infoButton, () => Navigator.GetManager().Push<InfoScreen>());
         }
 

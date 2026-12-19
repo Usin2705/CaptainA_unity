@@ -14,7 +14,7 @@ Every screen and modal in the app, and how they connect.
 | `FlashcardsScreen`       | Screen   | Flashcard deck list                |
 | `FlashcardSessionScreen` | Screen   | A flashcard session                |
 | `NumberGameScreen`       | Screen   | Number game                        |
-| `ProgressScreen`         | Screen   | Phoneme progress, not opened yet   |
+| `ProgressScreen`         | Screen   | Phoneme progress                   |
 | `ASATaskScreen`          | Screen   | One ASA speaking task              |
 | `ASAResultsScreen`       | Screen   | ASA feedback for a task            |
 | `ScoreDetailScreen`      | Overlay  | Per-word pronunciation detail      |
@@ -65,9 +65,11 @@ flowchart TD
     practice["Practice"] -- "Freestyle button" --> freestyle["Freestyle"]
     practice -- "Flashcards button" --> flashcards["Flashcards"]
     practice -- "Number game button" --> numbergame["Number game"]
+    practice -- "Progress button, always last" --> progress["Progress"]
     freestyle -- "Back" --> practice
     flashcards -- "Back" --> practice
     numbergame -- "Back" --> practice
+    progress -- "Back" --> practice
 
     freestyle -- "Detail button" --> detail["Score detail (overlay)"]
     freestyle -. "Every 50th recording, if survey not done" .-> survey["Survey (modal)"]
@@ -78,7 +80,7 @@ flowchart TD
     session -. "Every 200th record, if survey not done" .-> survey
 
     detail -- "Explain button" --> phoneme["Phoneme (overlay)"]
-    progress["Progress, not opened yet"] -- "Phoneme row" --> phoneme
+    progress -- "Phoneme row" --> phoneme
     progress -- "Info button" --> info["Info (overlay)"]
     info -. "Secret button, off in the scene" .-> secret["Secret (modal)"]
 ```
