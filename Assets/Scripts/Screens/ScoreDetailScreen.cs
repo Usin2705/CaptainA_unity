@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using SaySuomi.CoreTypes;
 using SaySuomi.Managers;
 using SaySuomi.Navigation;
 using TMPro;
@@ -102,7 +103,7 @@ namespace SaySuomi.Screens
             DeleteListItems();
 
             // Set result text with color
-            asrResult = NetworkManager.GetManager().asrResult;
+            asrResult = NetworkManager.GetManager().Pronunciation;
             string textResult = TextUtils.FormatTextResult(transcript, asrResult.score);
             resultText.text = textResult;
 

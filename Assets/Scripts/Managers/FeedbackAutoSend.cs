@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using SaySuomi.Storage;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -145,8 +146,8 @@ namespace SaySuomi.Managers
             // server would answer 422. Rare - the emoji sit on the screen that appears once
             // the scores arrive - but reachable if the user is quick. The screen's own button
             // sends it later, by which time the id exists.
-            int assessmentId = NetworkManager.CurrentAssessmentId;
-            if (assessmentId < 0)
+            int assessmentId = ASAUser.AssessmentId;
+            if (assessmentId == ASAUser.NoAssessment)
             {
                 return;
             }
@@ -179,8 +180,7 @@ namespace SaySuomi.Managers
             host.StartCoroutine(
                 NetworkManager
                     .GetManager()
-                    .ServerPost_feedback(
-                        POSTType.USER_ASA_FEEDBACK,
+                    .SendFeedback(
                         feedbackType,
                         grade,
                         comment,

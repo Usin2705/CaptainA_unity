@@ -514,7 +514,6 @@ namespace SaySuomi.Screens
             AudioManager
                 .GetManager()
                 .GetAudioAndPost(
-                    POSTType.MDD_TASK,
                     postedTranscript,
                     OnServerDone: serverOk =>
                     {
@@ -525,7 +524,7 @@ namespace SaySuomi.Screens
                         {
                             readAloudText.text = TextUtils.FormatTextResult(
                                 postedTranscript,
-                                NetworkManager.GetManager().asrResult.score
+                                NetworkManager.GetManager().Pronunciation.score
                             );
 
                             promptText.text = "Here are your results. \n Great effort!";
@@ -535,7 +534,7 @@ namespace SaySuomi.Screens
                         }
                         else
                         {
-                            promptText.text = NetworkManager.GetManager().lastError;
+                            promptText.text = NetworkManager.GetManager().LastError.Message;
                         }
 
                         OnServerDone();

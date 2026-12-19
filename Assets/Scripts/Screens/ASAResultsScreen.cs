@@ -2,6 +2,7 @@ using System.Linq;
 using SaySuomi.Managers;
 using SaySuomi.Modals;
 using SaySuomi.Navigation;
+using SaySuomi.Networking;
 using SaySuomi.UserBehaviour;
 using TMPro;
 using UnityEngine;
@@ -167,7 +168,7 @@ namespace SaySuomi.Screens
 
         public override AppScreen RedirectTarget => ASAOnboarding.TaskListUntilComplete;
 
-        private int ResultTaskId => networkManager.asrResultASA.task_id;
+        private int ResultTaskId => networkManager.Assessment.task_id;
 
         protected override void Bind()
         {
@@ -247,7 +248,7 @@ namespace SaySuomi.Screens
         {
             // First, so the results open before the info popup that can appear on top of them.
             UserEvents.PanelOpened(
-                new FeedbackPanelToggled(ResultTaskId, networkManager.asrResultASA.assessment_id)
+                new FeedbackPanelToggled(ResultTaskId, networkManager.Assessment.assessment_id)
             );
 
             // Clear last result's notice before anything else runs. The real call is ~200
@@ -273,7 +274,7 @@ namespace SaySuomi.Screens
             }
 
             // Get scores from the server
-            NetworkManager.ASRResultASA result = networkManager.asrResultASA;
+            AssessmentResult result = networkManager.Assessment;
 
             float proficiencyRating = result.scores.proficiency;
             float pronunciationRating = result.scores.pronunciation;
@@ -285,7 +286,7 @@ namespace SaySuomi.Screens
             // out here with local thresholds; v1.3.0 moved the boundaries and will move them
             // again, so a client that keeps its own copy of the rule shows a band that
             // disagrees with the learner's stored row and says nothing about it.
-            NetworkManager.DimensionLabels labels = result.dimension_labels;
+            DimensionLabels labels = result.dimension_labels;
 
             proficiencyScore.SetValue(proficiencyRating, 1, result.cefr_label_fine);
             pronunciationScore.SetValue(pronunciationRating, 2, LabelOf(labels?.pronunciation));
@@ -293,16 +294,13 @@ namespace SaySuomi.Screens
             accuracyScore.SetValue(accuracyRating, 4, LabelOf(labels?.accuracy));
             fluencyScore.SetValue(fluencyRating, 5, LabelOf(labels?.fluency));
 
-            ShowRelevanceWarning(networkManager.asrResultASA);
+            ShowRelevanceWarning(networkManager.Assessment);
 
             if (transcriptText != null)
             {
                 // Empty rather than left over from the previous recording: this panel is
                 // reused, and a stale transcript next to fresh scores is worse than none.
-                string heard =
-                    networkManager.asrResultASA == null
-                        ? null
-                        : networkManager.asrResultASA.transcript;
+                string heard = networkManager.Assessment?.transcript;
 
                 if (string.IsNullOrWhiteSpace(heard))
                 {
@@ -432,7 +430,7 @@ namespace SaySuomi.Screens
         // Null-safe read of one dimension's band. dimension_labels is absent on an older
         // server and on any response we could not parse, and a null here is the row's signal
         // to fall back to the score rather than draw a blank badge.
-        private static string LabelOf(NetworkManager.DimensionLabel dimension)
+        private static string LabelOf(DimensionLabel dimension)
         {
             return dimension == null ? null : dimension.label_fine;
         }
@@ -523,7 +521,7 @@ namespace SaySuomi.Screens
             anim.enabled = false;
         }
 
-        private void ShowRelevanceWarning(NetworkManager.ASRResultASA result)
+        private void ShowRelevanceWarning(AssessmentResult result)
         {
             bool offTopic = result != null && result.IsOffTopic;
             bool partial = result != null && result.IsPartial;

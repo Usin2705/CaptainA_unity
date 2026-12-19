@@ -1,4 +1,5 @@
 using System.Collections;
+using SaySuomi.CoreTypes;
 using UnityEngine;
 using UnityEngine.Networking;
 using UnityEngine.UI;

@@ -106,7 +106,7 @@ To add an event: copy the closest struct in `UserEventModels.cs`, change `Name`,
   start the session, and moving between the two ASA tabs keeps it. Also in
   `ASAOnboarding.GetUserInput` once the server confirms the user, through the callback
   `ASATaskListScreen` passes to `Bind`: the task list is already open under the form, so its
-  `OnEnable` does not run again. `NetworkManager.ClearLocalASAData` calls `Forget()` first.
+  `OnEnable` does not run again. `ASAUser.Clear` calls `Forget()` first.
 - **Task list / profile:** open in `OnEnable`, close in `OnDisable`. The task list is disabled
   while a task or results cover it, so it reports as closed during that time.
 - **Task panel:** open in `ASATaskScreen.DisplayTask`, because `OnEnable` runs before the task is
@@ -117,7 +117,7 @@ To add an event: copy the closest struct in `UserEventModels.cs`, change `Name`,
 - **Results:** `FeedbackPanelToggled` first in `ASAResultsScreen.OnEnable`, so the results open
   before the info popup that can appear on top of them.
 - **Popups:** `PanelEventWatcher` on `TaskSendingModal`, and on the info and dimension popups in
-  `ASAResultsScreen.Bind`, alongside their `ModalScreen`. Ids come from `asrResultASA`, and the
+  `ASAResultsScreen.Bind`, alongside their `ModalScreen`. Ids come from `NetworkManager.Assessment`, and the
   popup index is the score order, which `ScoreDimension` follows.
 - **Scroll:** `ScrollDepthReporter` on the results ScrollView and the profile screen's own
   ScrollRect.

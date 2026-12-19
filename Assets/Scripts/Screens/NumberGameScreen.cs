@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.IO;
+using SaySuomi.CoreTypes;
 using SaySuomi.Managers;
 using SaySuomi.Navigation;
 using TMPro;
@@ -212,14 +213,15 @@ namespace SaySuomi.Screens
                             errorTextGO.SetActive(!serverOk);
                             if (!serverOk)
                             {
-                                errorTextGO.GetComponent<TextMeshProUGUI>().text =
-                                    network.lastError;
+                                errorTextGO.GetComponent<TextMeshProUGUI>().text = network
+                                    .LastError
+                                    .Message;
                                 return;
                             }
 
                             resultTextTMP.text = TextUtils.FormatTextResult(
                                 postedNumber,
-                                network.asrResult.score
+                                network.Pronunciation.score
                             );
                         }
                     );

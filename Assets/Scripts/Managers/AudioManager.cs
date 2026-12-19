@@ -147,41 +147,29 @@ namespace SaySuomi.Managers
 
         // Record ASA audio and send it to server
         // This is the one we have been using so far
-        public void GetAudioAndPost_ASA(
-            POSTType postType,
-            int taskId,
-            System.Action<bool> OnServerDone = null
-        )
+        public void GetAudioAndPost_ASA(int taskId, System.Action<bool> OnServerDone = null)
         {
             Microphone.End("");
             byte[] wavBuffer = SavWav.GetWav(audioSource.clip, out uint length, trim: true);
             // SavWav.Save(Const.REPLAY_FILENAME, audioSource.clip, trim: true); // for debug purpose
 
             StartCoroutine(
-                NetworkManager
-                    .GetManager()
-                    .ServerPost_ASA(postType, taskId, wavBuffer, OnServerDone)
+                NetworkManager.GetManager().AssessSpeech(taskId, wavBuffer, OnServerDone)
             );
         }
 
         // Stop recording and post the audio to the legacy pronunciation server.
         // Used by the sentence exercise (FreestyleScreen) and flashcard practice (FlashcardSessionScreen).
-        // Each screen shows the result itself, reading NetworkManager.asrResult when
-        // OnServerDone reports true and NetworkManager.lastError when it reports false.
-        public void GetAudioAndPost(
-            POSTType postType,
-            string transcript,
-            System.Action<bool> OnServerDone = null
-        )
+        // Each screen shows the result itself, reading NetworkManager.Pronunciation when
+        // OnServerDone reports true and NetworkManager.LastError when it reports false.
+        public void GetAudioAndPost(string transcript, System.Action<bool> OnServerDone = null)
         {
             Microphone.End("");
             byte[] wavBuffer = SavWav.GetWav(audioSource.clip, out uint length, trim: true);
             SavWav.Save(Const.REPLAY_FILENAME, audioSource.clip, trim: true); // for debug purposes
 
             StartCoroutine(
-                NetworkManager
-                    .GetManager()
-                    .ServerPost(postType, transcript, wavBuffer, OnServerDone)
+                NetworkManager.GetManager().ScorePronunciation(transcript, wavBuffer, OnServerDone)
             );
         }
 
@@ -196,7 +184,7 @@ namespace SaySuomi.Managers
             SavWav.Save(Const.NUMBERGAME_FILENAME, audioSource.clip, trim: true); // for debug purpose
 
             StartCoroutine(
-                NetworkManager.GetManager().NumberGamePost(number, wavBuffer, OnServerDone)
+                NetworkManager.GetManager().ScoreNumber(number, wavBuffer, OnServerDone)
             );
         }
 

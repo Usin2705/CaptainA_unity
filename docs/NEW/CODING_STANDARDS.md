@@ -20,10 +20,13 @@ the relevant area of the application:
 
 | Folder          | Namespace                | Contains                                                                          |
 | --------------- | ------------------------ | --------------------------------------------------------------------------------- |
+| `CoreTypes`     | `SaySuomi.CoreTypes`     | Types that several areas share                                                    |
 | `Navigation`    | `SaySuomi.Navigation`    | `Navigator`, the base screens and the tab bar                                     |
 | `Screens`       | `SaySuomi.Screens`       | Screens and the classes that support them                                         |
 | `Modals`        | `SaySuomi.Modals`        | Modals                                                                            |
-| `Managers`      | `SaySuomi.Managers`      | Audio, the server and their data classes                                          |
+| `Managers`      | `SaySuomi.Managers`      | Audio, server requests and notifications                                          |
+| `Networking`    | `SaySuomi.Networking`    | Request building, server errors, and the data sent and received                   |
+| `Storage`       | `SaySuomi.Storage`       | What the device remembers about the ASA user, deletions and the survey            |
 | `Performance`   | `SaySuomi.Performance`   | Settings that keep the app smooth in every build, such as the frame rate cap      |
 | `Diagnostics`   | `SaySuomi.Diagnostics`   | Tools that run only in the Editor and development builds, such as the FPS counter |
 | `UserBehaviour` | `SaySuomi.UserBehaviour` | The events that record how the app is used                                        |

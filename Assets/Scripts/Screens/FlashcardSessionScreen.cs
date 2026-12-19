@@ -472,7 +472,6 @@ namespace SaySuomi.Screens
                 AudioManager
                     .GetManager()
                     .GetAudioAndPost(
-                        POSTType.MDD_TASK,
                         postedTranscript,
                         OnServerDone: serverOk =>
                         {
@@ -485,11 +484,11 @@ namespace SaySuomi.Screens
                             {
                                 errorTextGO.GetComponent<TextMeshProUGUI>().text = NetworkManager
                                     .GetManager()
-                                    .lastError;
+                                    .LastError.Message;
                                 return;
                             }
 
-                            ASRResult result = NetworkManager.GetManager().asrResult;
+                            ASRResult result = NetworkManager.GetManager().Pronunciation;
                             postedCardText.text = TextUtils.FormatTextResult(
                                 postedTranscript,
                                 result.score

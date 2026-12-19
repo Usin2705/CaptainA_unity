@@ -1,3 +1,4 @@
+using SaySuomi.CoreTypes;
 using SaySuomi.Navigation;
 using UnityEngine;
 using UnityEngine.UI;

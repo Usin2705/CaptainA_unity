@@ -4,7 +4,9 @@ using System.Globalization;
 using System.Linq;
 using SaySuomi.Managers;
 using SaySuomi.Navigation;
+using SaySuomi.Networking;
 using SaySuomi.Screens;
+using SaySuomi.Storage;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -155,7 +157,7 @@ namespace SaySuomi.Modals
             }
 
             Debug.Log("Onboarding: consent expired before the background form was sent.");
-            NetworkManager.ClearLocalASAData();
+            ASAUser.Clear();
             return true;
         }
 
@@ -280,17 +282,13 @@ namespace SaySuomi.Modals
 
             string motherWrapped = string.Join("\n", motherTongue);
 
-            // Prepare the form to be sent to the server.
-            // moved_to_finland and finnish_learning_duration are no longer collected. The
-            // server made both nullable in v1.2.0, so omitting them is accepted - see
-            // docs/TO_FRONTEND.md item 10.
             BackgroundFormData backgroundFormData = new()
             {
-                gender = ("gender", gender),
-                age = ("age_group", age),
-                motherTongue = ("native_languages", motherWrapped),
-                otherLanguages = ("other_languages", otherLanguages),
-                selfAssessment = ("finnish_self_assessment", selfAssessment),
+                Gender = gender,
+                AgeGroup = age,
+                NativeLanguages = motherWrapped,
+                OtherLanguages = otherLanguages,
+                FinnishSelfAssessment = selfAssessment,
             };
 
             // Send consent and background form to server.
@@ -313,8 +311,7 @@ namespace SaySuomi.Modals
             StartCoroutine(
                 NetworkManager
                     .GetManager()
-                    .ServerPost_guid(
-                        POSTType.ASA_CONSENT,
+                    .CreateUser(
                         backgroundFormData,
                         serverOk =>
                         {
@@ -344,14 +341,12 @@ namespace SaySuomi.Modals
         // and for a 422 the user genuinely cannot fix it by trying again.
         private void ShowOnboardingError()
         {
-            NetworkManager network = NetworkManager.GetManager();
-            string reason = string.IsNullOrEmpty(network.lastError)
-                ? "Could not create your account."
-                : network.lastError;
+            ServerError error = NetworkManager.GetManager().LastError;
+            string reason = error.Message;
 
-            if (!string.IsNullOrEmpty(network.lastErrorType))
+            if (!string.IsNullOrEmpty(error.Type))
             {
-                reason += $"\n({network.lastErrorType})";
+                reason += $"\n({error.Type})";
             }
 
             errorMessage.text = reason;

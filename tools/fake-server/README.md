@@ -89,6 +89,9 @@ To test **no connection**, stop the server.
 | `POST /asr_unity`                   | `AUDIO_URL`             | One score per character, with one mistake                      |
 | `POST /asr_number`                  | `NUMBER_AUDIO_URL`      | The same, for the number                                       |
 
+Recordings are sent as multipart forms, and everything else as JSON. The server also accepts form
+fields in place of JSON, because the old UI still sends them.
+
 It does not score or save audio. Results depend only on the task or text sent, so they are
 repeatable. `GPT_TTS` calls OpenAI directly and is not covered.
 
@@ -131,5 +134,5 @@ cd tools/fake-server
 python -B test_fake_server.py
 ```
 
-The tests run the server over real HTTP, using bodies laid out like Unity's `WWWForm`. They
+The tests run the server over real HTTP, using the same body formats as the app. They
 do not involve Unity, so the app itself still has to be checked in Play mode.

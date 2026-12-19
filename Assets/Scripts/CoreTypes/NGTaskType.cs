@@ -1,7 +1,10 @@
-public enum NGTaskType
+namespace SaySuomi.CoreTypes
 {
-    EASY,
-    MEDIUM,
-    HARD,
-    RANK,
+    public enum NGTaskType
+    {
+        EASY,
+        MEDIUM,
+        HARD,
+        RANK,
+    }
 }

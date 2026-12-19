@@ -383,13 +383,7 @@ namespace SaySuomi.Screens
             SetLoadingTitle(ServerNotices.Loading());
 
             // Send the audio to the server when clicked
-            AudioManager
-                .GetManager()
-                .GetAudioAndPost_ASA(
-                    POSTType.ASA_TASK, // POST type = OTHER
-                    CurrentServerTaskId,
-                    OnASAPostDone
-                );
+            AudioManager.GetManager().GetAudioAndPost_ASA(CurrentServerTaskId, OnASAPostDone);
 
             // The popup only offers Back once the upload has failed. While the request is in
             // flight there is nothing to go back to, and once the result has arrived the way on
@@ -533,7 +527,7 @@ namespace SaySuomi.Screens
             loadingErrorHelper ??= new LocalizedTextHelper(
                 errorTextGO.GetComponent<TextMeshProUGUI>()
             );
-            ServerNotices.Show(loadingErrorHelper, NetworkManager.GetManager().lastServerError);
+            ServerNotices.Show(loadingErrorHelper, NetworkManager.GetManager().LastError);
         }
 
         private void SetLoadingTitle(LocalizedString message)

@@ -1,3 +1,4 @@
+using SaySuomi.CoreTypes;
 using UnityEngine;
 
 public static class NumberGenerator

@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using SaySuomi.CoreTypes;
 using SaySuomi.UserBehaviour;
 using TMPro;
 using UnityEngine;

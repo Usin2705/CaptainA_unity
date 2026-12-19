@@ -730,25 +730,22 @@ namespace SaySuomi.Screens
             NetworkManager network = NetworkManager.GetManager();
 
             network.StartCoroutine(
-                network.ServerPost_profile(
-                    POSTType.ASA_PROFILE,
-                    json =>
+                network.FetchProfile(json =>
+                {
+                    if (json == null)
                     {
-                        if (json == null)
-                        {
-                            ShowProfileError();
-                            return;
-                        }
-
-                        loadedJson = json;
-                        loadedAtTasksSent = tasksSent;
-
-                        profileLoadingModal.Dismissible = true;
-                        Navigator.GetManager().Back();
-
-                        ShowStats(json);
+                        ShowProfileError();
+                        return;
                     }
-                )
+
+                    loadedJson = json;
+                    loadedAtTasksSent = tasksSent;
+
+                    profileLoadingModal.Dismissible = true;
+                    Navigator.GetManager().Back();
+
+                    ShowStats(json);
+                })
             );
         }
 
@@ -772,7 +769,7 @@ namespace SaySuomi.Screens
             profileErrorHelper ??= new LocalizedTextHelper(
                 profileLoadingErrorTextGO.GetComponent<TextMeshProUGUI>()
             );
-            ServerNotices.Show(profileErrorHelper, NetworkManager.GetManager().lastServerError);
+            ServerNotices.Show(profileErrorHelper, NetworkManager.GetManager().LastError);
         }
 
         private void UpdateSendButton()
@@ -789,8 +786,7 @@ namespace SaySuomi.Screens
             StartCoroutine(
                 NetworkManager
                     .GetManager()
-                    .ServerPost_feedback(
-                        POSTType.USER_ASA_FEEDBACK,
+                    .SendFeedback(
                         "comparison_ui",
                         helpful.GetComponent<OptionValue>().value,
                         comment_helpful
@@ -815,8 +811,8 @@ namespace SaySuomi.Screens
         }
 
         /// <summary>
-        /// The deletion itself lives in NetworkManager.ServerPost_deleteUser, which clears the
-        /// local data whatever the server says, and records whether the server confirmed the
+        /// The deletion itself lives in NetworkManager.DeleteUser, which clears the
+        /// local data whatever the server says, and reports whether the server confirmed the
         /// erase. Both outcomes are shown honestly here.
         /// </summary>
         private void DeleteData()
@@ -830,33 +826,17 @@ namespace SaySuomi.Screens
             StartCoroutine(
                 NetworkManager
                     .GetManager()
-                    .ServerPost_deleteUser(serverConfirmed =>
+                    .DeleteUser(serverConfirmed =>
                     {
                         // The local data is gone whatever the server said, so the stored profile
                         // no longer belongs to anyone.
                         loadedJson = null;
 
-                        NetworkManager network = NetworkManager.GetManager();
-
-                        if (network.DataConfirmedDeleted)
-                        {
-                            deleteStatusHelper.SetText(deleteConfirmedNotice);
-                        }
-                        else if (serverConfirmed)
-                        {
-                            deleteStatusHelper.SetText(deleteReceivedNotice);
-                        }
-                        else
-                        {
-                            // Same wording as a server-acknowledged request. The local
-                            // data really is gone, and the guid is queued in
-                            // PendingDeleteGuid and retried on every launch until the
-                            // server takes it - so from the user's side the outcome is
-                            // the same and the difference is ours to resolve, not
-                            // theirs to worry about. The console still carries the
-                            // real failure for us; see DeleteUserOnServer.
-                            deleteStatusHelper.SetText(deleteReceivedNotice);
-                        }
+                        // Unconfirmed is not an error for the learner: the local data is gone,
+                        // and PendingDeletion retries the rest at every launch.
+                        deleteStatusHelper.SetText(
+                            serverConfirmed ? deleteConfirmedNotice : deleteReceivedNotice
+                        );
 
                         // Nothing left to confirm; the cancel button becomes the way out.
                         deleteConfirmButtonGO.SetActive(false);
@@ -962,8 +942,7 @@ namespace SaySuomi.Screens
             }
 
             StartCoroutine(
-                network.ServerPost_setLevel(
-                    POSTType.ASA_SET_LEVEL,
+                network.SetLevel(
                     targetLevel,
                     stored =>
                     {

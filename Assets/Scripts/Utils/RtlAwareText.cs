@@ -6,7 +6,7 @@
 /// - Any text containing Persian or Arabic letters is fixed, not only text whose first letter is
 ///   one. The CEFR labels ("A1 (مبتدی)") start with a Latin letter.
 /// - <see cref="text"/> returns the text as it was set, not the reordered display form, so code
-///   that copies one label into another (NetworkManager.lastError) does not fix it twice.
+///   that copies one label into another (ServerError.Message) does not fix it twice.
 /// - Text typed into the normal TextMeshPro inspector box is kept. RTLTextMeshPro would replace
 ///   it with its own stored copy on the next refresh.
 /// - In play mode, left-aligned text is right-aligned while it shows right-to-left text.

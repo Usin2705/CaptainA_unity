@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Runtime.Serialization.Formatters;
+using SaySuomi.CoreTypes;
 using SaySuomi.UserBehaviour;
 using TMPro;
 using UnityEngine;

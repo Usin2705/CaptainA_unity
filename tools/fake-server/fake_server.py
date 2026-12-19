@@ -176,6 +176,24 @@ def parse_form(content_type, body):
     return fields, files
 
 
+def parse_json(body):
+    """Reads a JSON body into a dictionary. Values keep their JSON types."""
+    try:
+        fields = json.loads(body)
+    except ValueError as error:
+        raise ApiError(422, f"Malformed JSON: {error}")
+    if not isinstance(fields, dict):
+        raise ApiError(422, "The JSON body must be an object.")
+    return fields
+
+
+def parse_body(content_type, body):
+    """Reads either format. The app sends JSON, except for recordings. The Legacy UI sends forms."""
+    if "application/json" in content_type:
+        return parse_json(body), {}
+    return parse_form(content_type, body)
+
+
 def require_guid(fields):
     guid = fields.get("guid", "")
     if not guid:
@@ -275,7 +293,8 @@ def handle_feedback(state, fields, files):
     kind = fields.get("feedback_classification", "")
     if kind not in ASSESSMENT_FEEDBACK | GENERAL_FEEDBACK:
         raise ApiError(422, f"Unknown feedback_classification: {kind}")
-    if fields.get("reaction_value") not in ("1", "2", "3", "4", "5"):
+    # A number in JSON, but text in a form.
+    if str(fields.get("reaction_value")) not in ("1", "2", "3", "4", "5"):
         raise ApiError(422, "reaction_value must be 1 to 5.")
 
     has_assessment = "assessment_id" in fields
@@ -397,7 +416,7 @@ def handle_number(state, fields, files):
     return 200, pronunciation_result(state, fields["target_number"])
 
 
-FORM_HANDLERS = {
+HANDLERS = {
     "assess": handle_assess,
     "onboarding": handle_onboarding,
     "feedback": handle_feedback,
@@ -469,11 +488,11 @@ class Handler(BaseHTTPRequestHandler):
             return handle_events(self.state, body)
 
         content_type = self.headers.get("Content-Type", "")
-        fields, files = parse_form(content_type, body)
+        fields, files = parse_body(content_type, body)
 
         if route == "delete":
             return handle_delete(self.state, fields, files, self.headers.get("X-Delete-Key", ""))
-        return FORM_HANDLERS[route](self.state, fields, files)
+        return HANDLERS[route](self.state, fields, files)
 
     def reply(self, status, payload):
         data = b"" if payload is None else json.dumps(payload, ensure_ascii=False).encode("utf-8")

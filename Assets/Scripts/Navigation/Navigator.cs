@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using SaySuomi.Managers;
 using SaySuomi.Modals;
 using SaySuomi.Screens;
+using SaySuomi.Storage;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -68,7 +68,7 @@ namespace SaySuomi.Navigation
                 }
             }
 
-            NetworkManager.SurveyDue += ShowSurvey;
+            SurveyTrigger.Due += ShowSurvey;
 
             CurrentTab = home;
             home.Prepare();
@@ -90,7 +90,7 @@ namespace SaySuomi.Navigation
 
         private void OnDestroy()
         {
-            NetworkManager.SurveyDue -= ShowSurvey;
+            SurveyTrigger.Due -= ShowSurvey;
 
             if (instance == this)
             {

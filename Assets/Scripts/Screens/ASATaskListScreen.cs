@@ -123,8 +123,7 @@ namespace SaySuomi.Screens
             StartCoroutine(
                 NetworkManager
                     .GetManager()
-                    .ServerPost_feedback(
-                        POSTType.USER_ASA_FEEDBACK,
+                    .SendFeedback(
                         "overall_experience",
                         overallRating.GetComponent<OptionValue>().value,
                         comment_overall

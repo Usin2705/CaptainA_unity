@@ -10,7 +10,7 @@ Related: [Screens](SCREENS.md), [Transitions](TRANSITIONS.md), [Wiring](WIRING.m
 One class, `Navigator`, owns all navigation. Screens never switch each other on or off:
 they ask `Navigator` to open a screen by type, and it handles history, back, visibility
 and animation. Code lives under `Assets/Scripts/` in the `Navigation`, `Screens`,
-`Modals`, `Managers`, `Performance` and `Diagnostics` folders, each with
+`Modals`, `Managers`, `Networking`, `Storage`, `Performance` and `Diagnostics` folders, each with
 [its own namespace](CODING_STANDARDS.md#namespaces). The classes below are in `SaySuomi.Navigation`,
 apart from `LoadingModal`, which is in `SaySuomi.Modals`.
 
@@ -267,22 +267,34 @@ that `OnEnable` runs again and the popup opens.
 sends requests, stores results, and reports back through callbacks. The requesting screen
 then updates its own UI and decides where to go.
 
-| Request                 | Callback receives        | On failure, read             | Handled by                             |
-| ----------------------- | ------------------------ | ---------------------------- | -------------------------------------- |
-| `ServerPost`            | `bool`                   | `lastError`                  | Freestyle, flashcard session           |
-| `NumberGamePost`        | `bool`                   | `lastError`                  | `NumberGameScreen`                     |
-| `ServerPost_ASA`        | `bool`                   | `lastServerError`            | `ASATaskScreen`                        |
-| `ServerPost_profile`    | Response JSON, or `null` | `lastServerError`            | `ASAProfileScreen`                     |
-| `ServerPost_setLevel`   | `bool`                   | `lastServerError`            | `ASAProfileScreen`                     |
-| `ServerPost_guid`       | `bool`                   | `lastError`, `lastErrorType` | `ASAOnboarding`                        |
-| `ServerPost_deleteUser` | `bool`                   | `DataConfirmedDeleted`       | `ASAProfileScreen`                     |
-| `ServerPost_feedback`   | `bool`, optional         | `lastError`                  | Task list, profile, `FeedbackAutoSend` |
+| Request              | Callback receives        | Handled by                             |
+| -------------------- | ------------------------ | -------------------------------------- |
+| `CreateUser`         | `bool`                   | `ASAOnboarding`                        |
+| `DeleteUser`         | `bool`                   | `ASAProfileScreen`                     |
+| `FetchProfile`       | Response JSON, or `null` | `ASAProfileScreen`                     |
+| `SetLevel`           | `bool`                   | `ASAProfileScreen`                     |
+| `SendFeedback`       | `bool`, optional         | Task list, profile, `FeedbackAutoSend` |
+| `AssessSpeech`       | `bool`                   | `ASATaskScreen`                        |
+| `ScorePronunciation` | `bool`                   | Freestyle, flashcard session           |
+| `ScoreNumber`        | `bool`                   | `NumberGameScreen`                     |
 
-- **Results:** read `asrResult` or `asrResultASA` from the callback. `ASAProfileScreen.ShowStats`
+After a failure, read `LastError` in the callback. These classes support `NetworkManager`:
+
+| Class                | Folder       | Role                                                                  |
+| -------------------- | ------------ | --------------------------------------------------------------------- |
+| `ServerRequests`     | `Networking` | Builds each request: URL, method, headers and body                    |
+| `ServerError`        | `Networking` | Why a request failed, with English text for the learner               |
+| `AssessmentResult`   | `Networking` | The ASA server's scores and labels                                    |
+| `BackgroundFormData` | `Networking` | The background form's answers                                         |
+| `ASAUser`            | `Storage`    | The user's guid, consent and progress on this device                  |
+| `PendingDeletion`    | `Storage`    | A deletion to retry at launch until the server confirms it            |
+| `SurveyTrigger`      | `Storage`    | Counts recordings and raises `Due` when it is time to show the survey |
+
+- **Results:** read `Pronunciation` or `Assessment` from the callback. `ASAProfileScreen.ShowStats`
   parses profile JSON, so the data types stay with the screen.
-- **Localized errors:** `ServerNotices.Show(label, lastServerError)` picks the message for a
+- **Localized errors:** `ServerNotices.Show(label, LastError)` picks the message for a
   `ServerError`, using table entries defined in code.
-- **Surveys:** `NetworkManager.SurveyDue` fires when a recording reaches the survey threshold,
+- **Surveys:** `SurveyTrigger.Due` fires when a recording reaches the survey threshold,
   and `Navigator` opens `SurveyModal`.
 - **Level changes:** check `CanSetLevel` before showing progress. A build with a blank
   `Secret.cs` has no endpoint, so nothing is sent.

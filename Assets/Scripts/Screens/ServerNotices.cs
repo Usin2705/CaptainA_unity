@@ -1,5 +1,5 @@
 using System;
-using SaySuomi.Managers;
+using SaySuomi.Networking;
 using UnityEngine.Localization;
 
 namespace SaySuomi.Screens

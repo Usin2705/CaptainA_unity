@@ -1,4 +1,4 @@
-"""Tests the fake server over real HTTP, sending the same body formats as Unity's WWWForm.
+"""Tests the fake server over real HTTP, sending the same body formats as the app.
 
 python -B tools/fake-server/test_fake_server.py
 """
@@ -62,6 +62,11 @@ class FakeServerTest(unittest.TestCase):
     def form(self, method, path, fields, headers=None):
         body = urllib.parse.urlencode(fields).encode("utf-8")
         status, data = self.request(method, path, body, "application/x-www-form-urlencoded", headers)
+        return status, json.loads(data) if data else None
+
+    def json(self, method, path, fields, headers=None):
+        body = json.dumps(fields).encode("utf-8")
+        status, data = self.request(method, path, body, "application/json", headers)
         return status, json.loads(data) if data else None
 
     def upload(self, path, fields, filename="answer.wav"):
@@ -190,6 +195,41 @@ class FakeServerTest(unittest.TestCase):
             (204, None),
         )
         self.assertEqual(self.form("POST", f"{API}/onboarding", {"guid": "g"})[0], 200)
+
+    def test_json_bodies_follow_the_same_rules_as_forms(self):
+        onboarding = {"guid": "g", "native_languages": 'Åland "quoted"\nline', "consent_accepted": 1}
+        self.assertEqual(self.json("POST", f"{API}/onboarding", onboarding)[0], 200)
+        self.assertEqual(self.json("POST", f"{API}/onboarding", onboarding)[0], 409)
+
+        self.assertEqual(self.json("PATCH", f"{API}/users/level", {"guid": "g", "cefr_level": "B1"})[0], 200)
+        self.assertEqual(self.json("PATCH", f"{API}/users/level", {"guid": "g", "cefr_level": "Z9"})[0], 422)
+        _, profile = self.json("POST", f"{API}/analytics/comparison", {"guid": "g"})
+        self.assertEqual(profile["cefr_level"], "B1")
+
+        path = f"{API}/feedback"
+        general = {"guid": "g", "reaction_value": 3, "feedback_classification": "overall_experience", "comment": ""}
+        self.assertEqual(self.json("POST", path, general)[0], 200)
+        self.assertEqual(self.json("POST", path, {**general, "reaction_value": 6})[0], 422)
+        self.assertEqual(self.json("POST", path, {**general, "assessment_id": 1})[0], 422)
+        scoped = {**general, "feedback_classification": "result_accuracy"}
+        self.assertEqual(self.json("POST", path, scoped)[0], 422)
+        self.assertEqual(self.json("POST", path, {**scoped, "assessment_id": 1})[0], 200)
+
+        path = f"{API}/users"
+        self.assertEqual(self.json("DELETE", path, {"guid": "g"}, {"X-Delete-Key": "wrong"})[0], 403)
+        self.assertEqual(
+            self.json("DELETE", path, {"guid": "g"}, {"X-Delete-Key": "fake-delete-key"}),
+            (204, None),
+        )
+
+    def test_malformed_json_is_422(self):
+        for body in (b"{", b"[]", b"guid=g", b"\xff"):
+            status, _ = self.request("POST", f"{API}/analytics/comparison", body, "application/json")
+            self.assertEqual(status, 422, body)
+
+    def test_recordings_can_not_be_sent_as_json(self):
+        status, _ = self.json("POST", f"{API}/speech/assess", {"guid": "g", "task_id": 1, "file": "x"})
+        self.assertEqual(status, 400)
 
     def test_events(self):
         path = f"{API}/events"

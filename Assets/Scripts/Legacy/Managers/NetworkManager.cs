@@ -1,5 +1,6 @@
 using System.Collections;
 using System.IO;
+using SaySuomi.CoreTypes;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Localization;
