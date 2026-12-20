@@ -16,7 +16,7 @@ namespace SaySuomi.Modals
     /// Call <see cref="ShowSending"/> when the request starts, then <see cref="ShowScored"/> or
     /// <see cref="ShowFailed"/> once the server has answered.
     /// </summary>
-    public sealed class TaskSendingModal : LoadingModal
+    public sealed class ASATaskSendingModal : LoadingModal
     {
         [SerializeField]
         private TextMeshProUGUI titleText;

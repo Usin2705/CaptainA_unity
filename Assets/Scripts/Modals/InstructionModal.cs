@@ -6,7 +6,7 @@ using UnityEngine.UI;
 namespace SaySuomi.Modals
 {
     /// <summary>
-    /// The first-time instruction and what's-new popup. Only OK marks it as seen: leaving any
+    /// The first-time instruction and what's-new modal. Only OK marks it as seen: leaving any
     /// other way shows it again on the next visit.
     /// </summary>
     public sealed class InstructionModal : ModalScreen

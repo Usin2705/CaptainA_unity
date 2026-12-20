@@ -286,7 +286,7 @@ then updates its own UI and decides where to go.
 | Request              | Callback receives | Handled by                          |
 | -------------------- | ----------------- | ----------------------------------- |
 | `CreateUser`         | `bool`            | `ASAOnboarding`                     |
-| `DeleteUser`         | `bool`            | `ProfileDeleteModal`                |
+| `DeleteUser`         | `bool`            | `ASAProfileDeleteConfirmModal`      |
 | `FetchProfile`       | `bool`            | `ASAProfileScreen`                  |
 | `SetLevel`           | `bool`            | `ASAProfileScreen`                  |
 | `SendFeedback`       | `bool`, optional  | `FeedbackModal`, `FeedbackAutoSend` |

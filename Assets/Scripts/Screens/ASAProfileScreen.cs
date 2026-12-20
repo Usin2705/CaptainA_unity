@@ -97,7 +97,7 @@ namespace SaySuomi.Screens
         [SerializeField]
         private FeedbackModal feedbackModal;
 
-        private ProfileLoadingModal loadingModal;
+        private ASAProfileLoadingModal loadingModal;
         private ModalScreen onboardingNeededModal;
 
         private LocalizedTextHelper levelDescriptionLabel;
@@ -131,7 +131,7 @@ namespace SaySuomi.Screens
             Navigator navigator = Navigator.GetManager();
             ScrollRect scrollRect = GetComponent<ScrollRect>();
 
-            loadingModal = navigator.Get<ProfileLoadingModal>();
+            loadingModal = navigator.Get<ASAProfileLoadingModal>();
             ringTransition = new TransitionRunner(this);
             contentFade = new ContentFade(this);
 
@@ -141,7 +141,7 @@ namespace SaySuomi.Screens
             positionLabel = new LocalizedTextHelper(positionText);
             noticeLabel = new LocalizedTextHelper(insufficientDataText);
 
-            ButtonWiring.Replace(settingsButton, () => navigator.Open<ProfileSettingsModal>());
+            ButtonWiring.Replace(settingsButton, () => navigator.Open<ASAProfileSettingsModal>());
             ButtonWiring.Replace(feedbackButton, () => feedbackModal.Show("comparison_ui"));
             ButtonWiring.Replace(advanceLevelButton, () => ChangeLevel(1));
             ButtonWiring.Replace(revertLevelButton, () => ChangeLevel(-1));

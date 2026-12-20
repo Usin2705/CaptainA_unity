@@ -17,7 +17,7 @@ namespace SaySuomi.Modals
     /// when the request starts, then <see cref="Close"/> or <see cref="ShowFailed"/> once the server
     /// has answered.
     /// </summary>
-    public sealed class BackgroundFormModal : ModalScreen
+    public sealed class ASABackgroundModal : ModalScreen
     {
         [Tooltip("Returns to the consent sheet.")]
         [SerializeField]

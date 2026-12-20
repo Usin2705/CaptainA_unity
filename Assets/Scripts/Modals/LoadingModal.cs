@@ -4,7 +4,7 @@ using UnityEngine;
 namespace SaySuomi.Modals
 {
     /// <summary>
-    /// A popup waiting on the server, with a spinning icon. The spin lives here because the
+    /// A modal waiting on the server, with a spinning icon. The spin lives here because the
     /// screen that opened it may be hidden while it waits.
     /// </summary>
     public class LoadingModal : ModalScreen

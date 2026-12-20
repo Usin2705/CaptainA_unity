@@ -10,7 +10,7 @@ namespace SaySuomi.Modals
     /// The consent sheet. <see cref="ASAOnboarding"/> opens it, and decides where accepting or
     /// leaving it leads.
     /// </summary>
-    public sealed class ConsentModal : ModalScreen
+    public sealed class ASAConsentModal : ModalScreen
     {
         private const string PrivacyNoticeUrl =
             "https://www.helsinki.fi/en/projects/digitala-action/about/privacy-notice";

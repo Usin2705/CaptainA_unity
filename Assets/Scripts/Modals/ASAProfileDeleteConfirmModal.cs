@@ -13,7 +13,7 @@ namespace SaySuomi.Modals
     /// hand. Cancelling returns to the settings. After a deletion the only way on is Home, because
     /// there is no account left to show.
     /// </summary>
-    public sealed class ProfileDeleteModal : ModalScreen
+    public sealed class ASAProfileDeleteConfirmModal : ModalScreen
     {
         [SerializeField]
         private TextMeshProUGUI statusText;

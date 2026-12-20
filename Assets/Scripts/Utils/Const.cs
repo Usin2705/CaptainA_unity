@@ -316,10 +316,10 @@ namespace SaySuomi.Utils
         // they open it. Deliberately not PREF_INS_ADVANCE: that one is already set to 1 for
         // everyone who has ever opened the tab - the exact people a new feature needs to reach
         // - and PopUpManager.FinnishPanel writes 1 back into it every time the instruction
-        // popup closes, which would undo anything stored here.
+        // modal closes, which would undo anything stored here.
         public const string PREF_SEEN_ADVANCED = "pref_seen_advanced";
 
-        // Highest APP_VERSION whose what's-new popup this user has acknowledged.
+        // Highest APP_VERSION whose what's-new modal this user has acknowledged.
         public const string PREF_SEEN_VERSION = "pref_seen_version";
 
         // =======================================================
@@ -409,7 +409,7 @@ namespace SaySuomi.Utils
         // Raise it to announce the next thing. A fresh install and an upgrade from an older
         // build both read 0, so neither needs detecting: no version string is parsed anywhere,
         // and this is the only line to touch. Independent of APP_VERSION, which paces the
-        // what's-new popup instead.
+        // what's-new modal instead.
         public const int VER_MAX_SHOW_ADVANCED = 4;
         public const string NEW_VERSION_TEXT =
             "Hi everyone! We have added a new <b>Automatic Speaking Assessment</b> function in the <b>Advanced</b> tab.\n\n"

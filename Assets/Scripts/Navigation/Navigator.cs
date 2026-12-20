@@ -75,7 +75,7 @@ namespace SaySuomi.Navigation
             CurrentTab = home;
             home.Prepare();
 
-            // Off first, so its OnEnable runs now that popups can open. It may be active in the
+            // Off first, so its OnEnable runs now that modals can open. It may be active in the
             // scene, in which case that already ran before this object existed.
             home.gameObject.SetActive(false);
             home.gameObject.SetActive(true);
@@ -266,9 +266,9 @@ namespace SaySuomi.Navigation
         /// <summary>Shows a tab root, clearing the stack.</summary>
         public void SelectTab(AppScreen tabRoot)
         {
-            // The tab bar draws above the dim, so a tab can be tapped while a popup is open. One
+            // The tab bar draws above the dim, so a tab can be tapped while a modal is open. One
             // that cannot be closed is waiting on the server, and its response expects it still
-            // open: the profile's loading popup then calls Back, which on Home quits the app.
+            // open: the profile's loading modal then calls Back, which on Home quits the app.
             if (Top is ModalScreen modal && !modal.Dismissible)
             {
                 return;
@@ -276,7 +276,7 @@ namespace SaySuomi.Navigation
 
             FinishTransition();
 
-            // What shows now slides out. Anything above it, such as an overlay or a popup,
+            // What shows now slides out. Anything above it, such as an overlay or a modal,
             // closes instantly.
             int floor = FloorIndex();
             AppScreen outgoing = floor >= 0 ? stack[floor] : CurrentTab;
@@ -284,7 +284,7 @@ namespace SaySuomi.Navigation
             // Equal on a return to the current tab's root, which then slides back like a pop.
             bool forward = tabOrder.IndexOf(tabRoot) > tabOrder.IndexOf(CurrentTab);
 
-            // Cleared first, as the new tab may open a popup of its own in OnEnable. The
+            // Cleared first, as the new tab may open a modal of its own in OnEnable. The
             // outgoing entry leaves the stack now, but stays active until it has slid away.
             if (floor >= 0)
             {
@@ -434,7 +434,7 @@ namespace SaySuomi.Navigation
             AppScreen top = Top;
             ModalScreen modal = top as ModalScreen;
 
-            // First, so a popup waiting on the server does not reset its form on a back press.
+            // First, so a modal waiting on the server does not reset its form on a back press.
             if (modal != null && !modal.Dismissible)
             {
                 return;

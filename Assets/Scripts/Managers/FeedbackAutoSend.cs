@@ -13,8 +13,8 @@ namespace SaySuomi.Managers
     /// whenever they change their mind.
     ///
     /// Before this, a rating only reached the server if the learner went on to press the
-    /// button at the bottom of the screen - Results on the loading popup, Send on the feedback
-    /// popup. Anyone who rated the result and then closed the app, or backed out to redo the
+    /// button at the bottom of the screen - Results on the loading modal, Send on the feedback
+    /// modal. Anyone who rated the result and then closed the app, or backed out to redo the
     /// task, was never counted at all. Those are the sessions most worth hearing about, and
     /// they were the ones being dropped.
     ///

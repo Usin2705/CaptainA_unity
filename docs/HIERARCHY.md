@@ -69,13 +69,13 @@ exception: it has a fixed height, and its form scrolls.
 
 ## Naming
 
-| Object                    | Rule                                  | Example                             |
-| ------------------------- | ------------------------------------- | ----------------------------------- |
-| Screen or app-wide modal  | Its class name                        | `FlashcardsScreen`, `SurveyModal`   |
-| Modal used by one screen  | Starts with that screen's name        | `ASAProfileSettingsModal`           |
-| Anything inside them      | PascalCase, ending in what it is      | `RecordButton`, `ErrorText`         |
-| Object that groups others | What it holds, or its place on screen | `QualityBar`, `Content`, `TopPanel` |
-| Unity's default names     | Replaced, without spaces or numbers   | `ScrollView`, not `Scroll View (1)` |
+| Object                              | Rule                                            | Example                                          |
+| ----------------------------------- | ----------------------------------------------- | ------------------------------------------------ |
+| Screen, or modal with its own class | Its class name                                  | `FlashcardsScreen`, `ASAConsentModal`            |
+| Modal with a shared class or none   | Starts with the name of the screen that uses it | `ASAProfileFeedbackModal`, `ASAResultsInfoModal` |
+| Anything inside them                | PascalCase, ending in what it is                | `RecordButton`, `ErrorText`                      |
+| Object that groups others           | What it holds, or its place on screen           | `QualityBar`, `Content`, `TopPanel`              |
+| Unity's default names               | Replaced, without spaces or numbers             | `ScrollView`, not `Scroll View (1)`              |
 
 Do not add a `GO` suffix, because everything in the hierarchy is a GameObject. Some older objects do
 not follow these rules yet. Renaming an object in the scene is safe, but renaming one inside a prefab

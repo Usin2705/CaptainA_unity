@@ -9,9 +9,9 @@ namespace SaySuomi.Modals
 {
     /// <summary>
     /// The profile's settings: the learner's user ID, and the way to
-    /// <see cref="ProfileDeleteModal"/>.
+    /// <see cref="ASAProfileDeleteConfirmModal"/>.
     /// </summary>
-    public sealed class ProfileSettingsModal : ModalScreen
+    public sealed class ASAProfileSettingsModal : ModalScreen
     {
         private const float CopyFlashSeconds = 0.6f;
 
@@ -48,7 +48,7 @@ namespace SaySuomi.Modals
             ButtonWiring.Replace(guidCopyButton, CopyGuid);
             ButtonWiring.Replace(
                 deleteDataButton,
-                () => Navigator.GetManager().Open<ProfileDeleteModal>()
+                () => Navigator.GetManager().Open<ASAProfileDeleteConfirmModal>()
             );
         }
 

@@ -9,7 +9,7 @@ using UnityEngine;
 namespace SaySuomi.Screens
 {
     /// <summary>
-    /// Leads a learner through <see cref="ConsentModal"/> and <see cref="BackgroundFormModal"/>,
+    /// Leads a learner through <see cref="ASAConsentModal"/> and <see cref="ASABackgroundModal"/>,
     /// which they complete before using the assessment. ASATaskListScreen opens whichever is still
     /// owed each time it opens. Going back from the form returns to the consent sheet, and going
     /// back from the sheet leaves the tab.
@@ -19,8 +19,8 @@ namespace SaySuomi.Screens
         // Consent not followed by the background form within this time is asked for again.
         private static readonly TimeSpan ConsentLifetime = TimeSpan.FromHours(72);
 
-        private ConsentModal consentModal;
-        private BackgroundFormModal formModal;
+        private ASAConsentModal consentModal;
+        private ASABackgroundModal formModal;
 
         // When the learner accepted the consent sheet. Stored with the form when it is sent, so an
         // unfinished sign-up leaves nothing on the device.
@@ -54,11 +54,11 @@ namespace SaySuomi.Screens
             Navigator navigator = Navigator.GetManager();
             onCompleted = completed;
 
-            consentModal = navigator.Get<ConsentModal>();
+            consentModal = navigator.Get<ASAConsentModal>();
             consentModal.OnBack = LeaveConsentSheet;
             consentModal.Accepted += AcceptConsent;
 
-            formModal = navigator.Get<BackgroundFormModal>();
+            formModal = navigator.Get<ASABackgroundModal>();
             formModal.OnBack = LeaveForm;
             formModal.Submitted += SendForm;
         }

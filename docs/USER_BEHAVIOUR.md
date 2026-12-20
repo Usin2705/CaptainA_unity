@@ -151,7 +151,7 @@ After a kill or crash:
   call it. The stop-replay button is not tracked.
 - **Results:** `FeedbackPanelToggled` first in `ASAResultsScreen.OnEnable`, so the results open
   before the info modal that can appear on top of them.
-- **Modals:** `PanelEventWatcher` on `TaskSendingModal`, which adds its own, and on the info and
+- **Modals:** `PanelEventWatcher` on `ASATaskSendingModal`, which adds its own, and on the info and
   dimension modals in `ASAResultsScreen.Bind`, alongside their `ModalScreen`. Ids come from
   `NetworkManager.Assessment`, and the modal index is the score order, which `ScoreDimension`
   follows.

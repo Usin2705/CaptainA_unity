@@ -13,7 +13,7 @@ namespace SaySuomi.Screens
 {
     /// <summary>
     /// One ASA speaking task: its prompt, and the controls to record an answer, listen to it and
-    /// send it. <see cref="TaskSendingModal"/> takes over once the answer is sent.
+    /// send it. <see cref="ASATaskSendingModal"/> takes over once the answer is sent.
     ///
     /// The recording lasts until the learner leaves the screen, whether or not it was sent.
     /// </summary>
@@ -68,7 +68,7 @@ namespace SaySuomi.Screens
         [SerializeField]
         private Button sendButton;
 
-        private TaskSendingModal sendingModal;
+        private ASATaskSendingModal sendingModal;
 
         private LocalizedTextHelper taskTextHelper;
 
@@ -104,7 +104,7 @@ namespace SaySuomi.Screens
         {
             Navigator navigator = Navigator.GetManager();
 
-            sendingModal = navigator.Get<TaskSendingModal>();
+            sendingModal = navigator.Get<ASATaskSendingModal>();
             taskTextHelper = new LocalizedTextHelper(taskText);
             taskTextTopWithImage = -TaskTextArea.offsetMax.y;
 

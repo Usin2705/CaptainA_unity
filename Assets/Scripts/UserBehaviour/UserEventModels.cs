@@ -55,8 +55,8 @@ namespace SaySuomi.UserBehaviour
     }
 
     /// <summary>
-    /// Mirrors the Dimension enum on the server. Ordered like the popups in FeedbackPanel, so a
-    /// popup index casts directly.
+    /// Mirrors the Dimension enum on the server. Ordered like the modals in FeedbackPanel, so a
+    /// modal index casts directly.
     /// </summary>
     public enum ScoreDimension
     {
@@ -286,7 +286,7 @@ namespace SaySuomi.UserBehaviour
             json.Int("task_id", TaskId).Int("assessment_id", AssessmentId);
     }
 
-    /// <summary><c>info_modal_toggled</c>: the info popup on the results.</summary>
+    /// <summary><c>info_modal_toggled</c>: the info modal on the results.</summary>
     public readonly struct InfoModalToggled : IPanelEvent
     {
         /// <summary>Creates the event for the task shown.</summary>
@@ -303,7 +303,7 @@ namespace SaySuomi.UserBehaviour
         public void WriteProperties(JsonWriter json) => json.Int("task_id", TaskId);
     }
 
-    /// <summary><c>dimension_modal_toggled</c>: the detail popup for one score dimension.</summary>
+    /// <summary><c>dimension_modal_toggled</c>: the detail modal for one score dimension.</summary>
     public readonly struct DimensionModalToggled : IPanelEvent
     {
         /// <summary>Creates the event for the task and dimension shown.</summary>
@@ -320,7 +320,7 @@ namespace SaySuomi.UserBehaviour
         public string Name => "dimension_modal_toggled";
 
         /// <summary>
-        /// Checks <c>task_id</c> and <c>dimension</c>. The dimension is cast from a popup index,
+        /// Checks <c>task_id</c> and <c>dimension</c>. The dimension is cast from a modal index,
         /// so it can be out of range.
         /// </summary>
         public string? Validate() =>

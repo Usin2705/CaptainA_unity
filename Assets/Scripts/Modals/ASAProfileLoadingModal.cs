@@ -14,7 +14,7 @@ namespace SaySuomi.Modals
     /// Call <see cref="ShowLoading"/> when the request starts, then <see cref="Close"/> or
     /// <see cref="ShowFailed"/> once the server has answered.
     /// </summary>
-    public sealed class ProfileLoadingModal : LoadingModal
+    public sealed class ASAProfileLoadingModal : LoadingModal
     {
         // Long enough for the tab slide and the modal to finish, so a fast reply cuts neither short.
         private const float MinSeconds = 0.5f;
