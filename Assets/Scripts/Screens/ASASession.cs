@@ -6,7 +6,7 @@ namespace SaySuomi.Screens
     /// <summary>
     /// Starts the user-event session when an ASA tab opens, and ends it when the learner selects
     /// a tab outside the assessment. If it times out in the background, the learner goes to Home. The task list and the profile are both ASA tabs, so moving
-    /// between them keeps the session. See docs/NEW/USER_BEHAVIOUR.md.
+    /// between them keeps the session. See docs/USER_BEHAVIOUR.md.
     /// </summary>
     internal static class ASASession
     {

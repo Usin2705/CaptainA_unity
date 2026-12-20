@@ -12,7 +12,7 @@ namespace SaySuomi.Navigation
 {
     /// <summary>
     /// The single owner of navigation: the current tab, the stack above it, and back.
-    /// See docs/NEW/NAVIGATION.md.
+    /// See docs/NAVIGATION.md.
     /// </summary>
     public sealed class Navigator : MonoBehaviour
     {

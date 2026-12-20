@@ -4,13 +4,13 @@ This document preserves the older CaptainA pronunciation server setup and API no
 
 ## Server Installation and Setup
 
-The legacy server in [`MDD_Server/`](../MDD_Server/) runs on Nginx and comes with a Dockerfile, allowing it to run without any extra installations aside from Nginx and Docker/Podman. Here are the steps to set up and run the server:
+The legacy server in [`MDD_Server/`](../../MDD_Server/) runs on Nginx and comes with a Dockerfile, allowing it to run without any extra installations aside from Nginx and Docker/Podman. Here are the steps to set up and run the server:
 
 1. **Model Download**: Download the model from [HuggingFace](https://huggingface.co/Usin2705/CaptainA_v0) and copy it to the folder `PATH_TO_SERVER_FOLDER/models/nhan_wav2vec2-xls-r-300m-finnish-ent-10`.
 
 2. **Port Setup**: Open a port for CaptainA, referred to here as `PORT`, and update the new port number in the Docker file.
 
-3. **Docker/Podman Setup**: You can use either Docker or Podman for the [`MDD_Server/Dockerfile`](../MDD_Server/Dockerfile). The default command is for Podman, but you can replace it with Docker by changing the command from `podman` to `docker`.
+3. **Docker/Podman Setup**: You can use either Docker or Podman for the [`MDD_Server/Dockerfile`](../../MDD_Server/Dockerfile). The default command is for Podman, but you can replace it with Docker by changing the command from `podman` to `docker`.
 
 4. **Build the Image**: First, build the image from the Dockerfile:
 

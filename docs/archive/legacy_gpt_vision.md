@@ -5,8 +5,8 @@ that the reason it went is recorded and so it can be restored deliberately rathe
 rediscovered by accident.
 
 The newer speech assessment path is the DTA server
-([aalto-speech/dta-server](https://github.com/aalto-speech/dta-server)); see
-[`TO_FRONTEND.md`](TO_FRONTEND.md). The older pronunciation server is documented in
+([aalto-speech/dta-server](https://github.com/aalto-speech/dta-server)). The older pronunciation
+server is documented in
 [`legacy_pronunciation_server.md`](legacy_pronunciation_server.md).
 
 ## What it did
@@ -36,8 +36,9 @@ Roughly:
 - **The model is retired.** It targeted `gpt-4-vision-preview`, which no longer exists.
   The request could not succeed as written.
 - **It had no callers.** The method was `private` and nothing in the project invoked it.
-  The live describe-task path is `GPTTranscribeWhisper` → `GPTRatingText`, which handles
-  images for task types `C` and `C2` inline using `gpt-4o` and OpenAI directly.
+  The live describe-task path at the time was `GPTTranscribeWhisper` → `GPTRatingText`, which
+  handled images for task types `C` and `C2` inline using `gpt-4o` and OpenAI directly. Both
+  have since been removed too.
 - It was 128 lines, roughly a tenth of `NetworkManager.cs`, and made the file harder to
   read for no working behaviour.
 
@@ -53,16 +54,15 @@ git show e6a4922:Assets/Scripts/Managers/NetworkManager.cs > /tmp/old_NetworkMan
 
 If you do restore it, note:
 
-- The endpoint and model both need replacing. The equivalent today is `gpt-4o` (or newer)
-  via OpenAI directly, which `GPTRatingText` already does — the vision-specific coroutine
-  is probably not worth reviving as a separate path.
+- The endpoint and model both need replacing. `GPTRatingText`, in the same commit, already
+  called `gpt-4o` via OpenAI directly, so it is probably a better starting point than the
+  vision-specific coroutine.
 - The grading prompt was embedded in the method rather than in `TextUtils` or `Secret`,
   unlike every other prompt in the project. It is only recoverable from that commit.
 
 ## Secret fields it depended on
 
-`Secret.cs` is gitignored, so these field names are recorded here and in
-[`Secret.cs.template`](../Assets/Scripts/Utils/Secret.cs.template). Values are not in the
+`Secret.cs` is gitignored, so these field names are recorded here. Values are not in the
 repository — ask a maintainer.
 
 | Field             | Used for                                                                                 |
@@ -70,12 +70,7 @@ repository — ask a maintainer.
 | `AZUREGPT_API`    | `Ocp-Apim-Subscription-Key` header on the Aalto Azure gateway                            |
 | `AALTO_GPT4O_URL` | The gateway's GPT-4o endpoint, used by the commented-out Azure branch in `GPTRatingText` |
 
-Both fields are still declared in `Secret.cs.template`, but **neither is read by any live
-code any more**. `NetworkManager` used to assign `AZUREGPT_API` to a `gptAzureToken`
-field; that field was removed along with this coroutine, since its only remaining use was
-a commented-out line in `GPTRatingText`. `AALTO_GPT4O_URL` likewise appears only in a
-comment.
-
-They are kept in the template so that code restored from `e6a4922` still compiles, and so
-the names are not lost. If you are certain the Azure path will never come back, they can
-be dropped from both the template and `Secret.cs` with no other changes.
+Both fields were removed from
+[`Secret.cs.template`](../../Assets/Scripts/Utils/Secret.cs.template) along with the last code
+that could have read them. Add them back to `Secret.cs` if code restored from `e6a4922` needs
+them to compile.

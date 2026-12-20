@@ -3,7 +3,8 @@
 How screens connect to their UI, and how to add a new one. Scene objects are assigned in the
 Inspector, and behaviour such as button clicks is wired in code.
 
-For naming, member order and Inspector layout, see [Coding Standards](CODING_STANDARDS.md).
+For naming, member order and Inspector layout, see [Coding Standards](CODING_STANDARDS.md). For where
+objects go in the scene, see [Hierarchy](HIERARCHY.md).
 
 ## Rules
 
@@ -17,9 +18,9 @@ For naming, member order and Inspector layout, see [Coding Standards](CODING_STA
 | Screen layer                | Override `Layer`                                                                                                 |
 | Object outside the screen   | Give it a class, and ask `Navigator` for it or look for it with `GetComponentInChildren`                         |
 | Value carried by an object  | A component holding the value, such as `OptionRow` or `FlashcardDeck`. Never read it from the object's name.     |
-| Popup with no logic         | `ModalScreen.Attach(popupGO, dismissible)` from the owning screen                                                |
-| Popup waiting on the server | A `LoadingModal` component on the popup, with its `icon` assigned, which it spins                                |
-| Reset on closing a popup    | `modal.OnDiscard`, which a tap on the dim skips while text is typed                                              |
+| Modal with no logic         | `ModalScreen.Attach(modalGO, dismissible)` from the owning screen                                                |
+| Modal waiting on the server | A `LoadingModal` component on the modal, with its `icon` assigned, which it spins                                |
+| Reset on closing a modal    | `modal.OnDiscard`, which a tap on the dim skips while text is typed                                              |
 | Rating with a comment       | The `FeedbackQuestion` prefab. Its `Changed` event updates whether the send button can be pressed                |
 | Modal with one rating       | A `FeedbackModal` component on the modal, held in a field, because several screens have one. Open it with `Show` |
 | Durations and constants     | Constants in code                                                                                                |
@@ -64,37 +65,6 @@ so a migrated button cannot fire twice and its entries do not have to be cleared
 for every screen at launch, so the error appears in every Play session, even if that screen is
 never opened.
 
-## Hierarchy
-
-Sibling order sets draw order, so this order keeps tabs below overlays and modals, and the tab bar
-above everything, the dim included:
-
-```text
-Canvas
-├── Tabs       HomeScreen, PracticeScreen, ASATaskListScreen, ASAProfileScreen
-├── Screens    FreestyleScreen, FlashcardsScreen, FlashcardSessionScreen, NumberGameScreen,
-│              ASATaskScreen, ASAResultsScreen, ProgressScreen
-├── Overlays   ScoreDetailScreen, PhonemeScreen, AboutScreen
-├── Modals     ModalDim, then every popup
-└── TabBar     Home, Practice, Advanced, Profile
-```
-
-Overlays and popups therefore draw under the tab bar, so keep anything that must stay visible
-out of the bottom of the screen.
-
-`Tabs`, `Screens`, `Overlays` and `Modals` are plain groups that only hold other objects. Each
-must stay active, and its `RectTransform` must stretch to fill the Canvas, or the screens inside
-it are hidden or sized wrongly.
-
-Each screen root and app-wide modal is named after its class.
-
-`Navigator`, `ModalHost` and each screen's nested Canvas are all created
-from code, so they do not appear in the scene.
-
-Every popup goes directly under `Modals`, never under a screen or in a group inside `Modals`.
-`ModalHost` only orders a popup among its siblings, so one in a group could draw over a newer
-popup. Popups used by one screen start with that screen's name, such as `ASAProfileSettingsModal`.
-
 ## Shared prefabs
 
 Use these from `Assets/Prefabs` rather than copying an existing object, so that a change to a
@@ -102,14 +72,14 @@ prefab reaches every screen:
 
 | Prefab            | Folder       | Use it for                                                       |
 | ----------------- | ------------ | ---------------------------------------------------------------- |
-| `PrimaryButton`   | `Buttons`    | The main action of a screen or popup                             |
+| `PrimaryButton`   | `Buttons`    | The main action of a screen or modal                             |
 | `SecondaryButton` | `Buttons`    | Any other action                                                 |
 | `DangerButton`    | `Buttons`    | Deleting something                                               |
 | `TaskButton`      | `Buttons`    | A wide button in a list, such as the ASA tasks                   |
 | `BackButton`      | `Buttons`    | The round back arrow, top-left on a `Screen` layer entry         |
 | `CloseButton`     | `Buttons`    | The round X, top-right on an overlay. A variant of `BackButton`. |
 | `TopPanel`        | `Navigation` | The coloured top of a screen. Only its title and colours change. |
-| `ModalCard`       | `Modals`     | Every popup. See [Popup structure](#popup-structure).            |
+| `ModalCard`       | `Modals`     | Every modal. See [Hierarchy](HIERARCHY.md#inside-a-modal).       |
 | `OptionRow`       | `Modals`     | One answer in a form. It grows when its text wraps.              |
 | `ScoreCard`       | `Cards`      | One score with its stars                                         |
 | `FlashcardDeck`   | `Cards`      | One deck in the deck list                                        |
@@ -121,25 +91,13 @@ and text size are changed in one place. `MainScene` uses `LanguageDropdown`, `Li
 `Assets/Prefabs/Legacy` holds the prefabs that the new UI does not use. Delete it together with
 `MainScene`.
 
-### Popup structure
-
-```text
-ExampleModal   An instance of ModalCard
-├── Header     BackButton. Removed from popups without one.
-├── Content    Texts and fields, one below the other
-└── Actions    Buttons, side by side. Removed from popups without any.
-```
-
-The card grows with its content, so do not give a popup a height. `ASABackgroundModal` is the
-exception: it has a fixed height, and its form scrolls.
-
 ### Text and colours
 
 | Size | Use it for                                                |
 | ---- | --------------------------------------------------------- |
 | 24   | Small print                                               |
 | 28   | Body text and buttons                                     |
-| 34   | Titles of cards and popups                                |
+| 34   | Titles of cards and modals                                |
 | 44   | The prompt and the sentence in Freestyle                  |
 | 66   | Screen titles. `TopPanel` shrinks a long one, down to 44. |
 

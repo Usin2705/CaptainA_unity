@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace SaySuomi.Transitions
 {
-    /// <summary>Animation curves and durations. See docs/NEW/TRANSITIONS.md.</summary>
+    /// <summary>Animation curves and durations. See docs/TRANSITIONS.md.</summary>
     internal static class ScreenTransitions
     {
         public const float ScreenSeconds = 0.25f;

@@ -265,5 +265,5 @@ public static class TextUtils
 
     // GetGradingInstruction was removed here. It picked the reference description for a
     // describe-the-picture task out of Secret.cs and handed it to the GPT grader. That
-    // grader is gone, so the descriptions went with it - see docs/legacy_gpt_vision.md.
+    // grader is gone, so the descriptions went with it - see docs/archive/legacy_gpt_vision.md.
 }

@@ -250,7 +250,7 @@ namespace SaySuomi.Legacy
 
         // GetAudioAndASR was removed with the describe-the-picture grading path: it uploaded
         // the recording for Whisper transcription and GPT scoring, and nothing reached it once
-        // that panel stopped being attached to anything. See docs/legacy_gpt_vision.md.
+        // that panel stopped being attached to anything. See docs/archive/legacy_gpt_vision.md.
 
         public void GetAudioAndNG(
             string number,

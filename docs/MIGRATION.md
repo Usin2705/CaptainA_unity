@@ -1,6 +1,7 @@
 # Navigation Migration
 
-How the app moves from the old panels to the new navigation system.
+How the app moves from the old panels to the new navigation system. This file is temporary, and is
+deleted after [cutover](#cutover).
 
 > **Status: ready for final checks.** Stages 1 to 5 have passed in Unity, with server paths
 > tested against the fake server only. `MainScene` and the original scripts have only had their
@@ -24,11 +25,11 @@ How the app moves from the old panels to the new navigation system.
 
 ## Approach
 
-The new system is built in `TESTING_SCENE`, with its scripts in `Assets/Scripts/`. The scripts that
-only the old UI uses are in `Assets/Scripts/Legacy/`. The old and new scripts compile side by side,
-and the old ones keep running in `MainScene`, which remains the only build scene. Avoid feature work
-in the old scripts and `MainScene` until cutover, or the changes must be copied across by
-hand.
+The new system is built in `AppScene`, which older commits call `TESTING_SCENE`, with its scripts in
+`Assets/Scripts/`. The scripts that only the old UI uses are in `Assets/Scripts/Legacy/`. The old and
+new scripts compile side by side, and the old ones keep running in `MainScene`. Only one of the two
+scenes is in the build, so check which one before building. Avoid feature work in the old scripts and
+`MainScene` until cutover, or the changes must be copied across by hand.
 
 ### Rules during the migration
 
@@ -50,7 +51,7 @@ These apply on top of the [Coding Standards](CODING_STANDARDS.md), until cutover
 - **User behaviour events:** these scripts are in `SaySuomi.UserBehaviour`, and their JSON writer is
   in `SaySuomi.Utils`, not `SaySuomi.Legacy`, because the new screens will use them.
 - **Formatting:** run CSharpier from the folder that was changed, not the repository root, so the
-  scripts in `Legacy` stay untouched. Run Prettier from `docs/NEW/`, so the existing documents do too.
+  scripts in `Legacy` stay untouched.
 
 ## Stages
 
@@ -73,13 +74,13 @@ off its Inspector `OnClick` entries while the app runs, so they do not need clea
 Opening a `Screen` layer entry hides the tab root, which would also hide its children, so pushed
 screens sit under `Screens`, not inside a tab root. `Navigator` logs an error naming any that
 are. Popups moved from under their screens to `Modals`. The order is in
-[Wiring](WIRING.md#hierarchy).
+[Hierarchy](HIERARCHY.md#canvas).
 
-`Manager/PopUpManager` has been deleted from `TESTING_SCENE`.
+`Manager/PopUpManager` has been deleted from `AppScene`.
 
 ### Tidy up later
 
-These empty texts in `TESTING_SCENE` are not used by any script. They are harmless, and can be
+These empty texts in `AppScene` are not used by any script. They are harmless, and can be
 deleted by hand later:
 
 - [ ] `PredictionText` under `FreestyleScreen`
@@ -90,9 +91,9 @@ After cutover, rename the serialized fields that still have older names, such as
 
 ### Changes from `main` up to 2.5.5
 
-`TESTING_SCENE` was brought up to date with `MainScene` as of 2.5.5 (`bdd095a`). Objects that
-`TESTING_SCENE` had not changed took the `MainScene` values. Where both scenes had changed an
-object, `TESTING_SCENE` kept its own layout and only the intended change was carried over. Ported:
+`AppScene` was brought up to date with `MainScene` as of 2.5.5 (`bdd095a`). Objects that
+`AppScene` had not changed took the `MainScene` values. Where both scenes had changed an
+object, `AppScene` kept its own layout and only the intended change was carried over. Ported:
 
 - Persian (`4cf439b`): texts use `RtlAwareText`, and the language list includes Persian.
 - Larger hit areas on the smaller buttons (`f9ef5d3`), and the white Advanced background (`496ffff`).
@@ -111,7 +112,7 @@ when results open.
 
 ## Stage 1 scene update
 
-Copying a script gives it a new GUID, so `TESTING_SCENE` has to point at the copies. A
+Copying a script gives it a new GUID, so `AppScene` has to point at the copies. A
 one-off script rewrites two things in the scene file, which preserves every Inspector value:
 
 - The old script GUIDs become the new ones (18 references).
@@ -119,7 +120,7 @@ one-off script rewrites two things in the scene file, which preserves every Insp
   these are the tab buttons, which still name a `Navigation` class from before
   `NavigationBar`.
 
-Commit `TESTING_SCENE` first, because it is untracked and the rewrite could not otherwise
+Commit `AppScene` first, because it is untracked and the rewrite could not otherwise
 be undone.
 
 Fields named after their own type, such as `ASAPanel ASAPanel`, would have lost their scene
@@ -129,7 +130,7 @@ rewrites these values when it saves the scene.
 
 ## Checks waiting on the backend
 
-These need a server. Use the [fake server](FAKE_SERVER.md) to check them during each stage,
+These need a server. Use the [fake server](../tools/fake-server/README.md) to check them during each stage,
 then run them against the real backend before cutover, because the fake server cannot prove
 what the real one sends:
 
@@ -235,16 +236,12 @@ See [Network responses](NAVIGATION.md#network-responses).
 
 These match the old code and were left as they were:
 
-- **`emptyTranscriptNotice`:** has no table entry, so a blank transcript shows nothing. It needs an
-  entry adding to the table to give it wording.
 - **Onboarding gate:** consent missing with the form marked complete has no branch, so the ASA
   button does nothing in that state.
 - **Instruction popup:** one reusable popup with no queue, so the last caller wins.
 - **Saved language:** only applied when a language dropdown is shown, on Advanced, the task list or
   a task, so after a restart the app uses the phone's language until then. If no language was ever picked, opening Advanced switches the app
   to English.
-- **User behaviour events:** still not called from the screens. See
-  [the wiring notes](USER_BEHAVIOUR.md#wiring).
 
 ## Cutover
 
@@ -253,12 +250,14 @@ This happens only on explicit go-ahead:
 1. Restore the real values in `Secret.cs`, which may still point at the fake server. Run the
    [backend checks](#checks-waiting-on-the-backend) against the real server, and test on an Android
    device, including back, recording, transitions and exiting the app.
-2. Make `TESTING_SCENE` the build scene.
+2. Make `AppScene` the build scene, if it is not already.
 3. Delete `MainScene`, `Assets/Scripts/Legacy/` and `Assets/Prefabs/Legacy/`. The new UI uses nothing
    in them. Delete `Assets/Resources/ScriptableObjects/Words/` too, because its assets need `SOword`
    and no script loads them. Remove
    `Const.FLASH_CARD_DICT` at the same time, because only the old copy of `Const` needs it. Then give
    the classes that are still global a namespace.
-4. Merge `docs/NEW/` with `docs/`, including replacing `docs/USER_BEHAVIOUR.md` with its
-   updated copy.
-5. Update this file.
+4. Remove what the other documents say about the old UI: the `Legacy` row and the note on classes
+   without a namespace in [Coding Standards](CODING_STANDARDS.md#namespaces), and the mentions of
+   `MainScene` and `Assets/Prefabs/Legacy` in [Wiring](WIRING.md#shared-prefabs).
+5. Open a GitHub issue for each [known gap](#known-gaps-carried-over) that still applies, then delete
+   this file and its link in the main README.

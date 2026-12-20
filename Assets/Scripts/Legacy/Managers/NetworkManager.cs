@@ -108,7 +108,7 @@ namespace SaySuomi.Legacy
         // chatGPTTranscript and chatGPTGrading were removed here. They carried the Whisper
         // transcript and the GPT grade to GPTGradingPanel, and nothing had assigned either of
         // them since the describe-the-picture grader was deleted - both read as null. The
-        // panel went with them; see docs/legacy_gpt_vision.md.
+        // panel went with them; see docs/archive/legacy_gpt_vision.md.
 
         [SerializeField]
         AdvancePanel AdvancePanel;
@@ -1145,14 +1145,14 @@ namespace SaySuomi.Legacy
 
         // GPTImageGenerate (DALL-E 3) and DownloadAndDisplayImage were removed here along with
         // the imageComponent field they drew into. They belonged to the describe-the-picture
-        // task, whose panel is no longer attached to anything - see docs/legacy_gpt_vision.md.
+        // task, whose panel is no longer attached to anything - see docs/archive/legacy_gpt_vision.md.
 
         // GPTTranscribeWhisper, GPTRatingText and EncodeImageToBase64 were removed here.
         // They were the describe-the-picture grading chain: upload the recording, get a
         // Whisper transcript, then score it against a reference description held in
         // Secret.cs. Nothing reached them once that panel stopped being attached to
         // anything, and the reference descriptions went with them. See
-        // docs/legacy_gpt_vision.md.
+        // docs/archive/legacy_gpt_vision.md.
         public IEnumerator GPT_TTS(string transcript)
         {
             transcript = transcript.Replace("\r", " ").Replace("\"", "\\\""); // Escape double quotes

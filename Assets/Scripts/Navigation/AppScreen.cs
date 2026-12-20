@@ -3,7 +3,7 @@ using UnityEngine.UI;
 
 namespace SaySuomi.Navigation
 {
-    /// <summary>What a screen does to the one below it. See docs/NEW/NAVIGATION.md.</summary>
+    /// <summary>What a screen does to the one below it. See docs/NAVIGATION.md.</summary>
     public enum ScreenLayer
     {
         /// <summary>Hides the screen below, which refreshes through OnEnable on return.</summary>

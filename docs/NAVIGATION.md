@@ -3,7 +3,7 @@
 How the app moves between screens, overlays and modals.
 
 Related: [Screens](SCREENS.md), [Transitions](TRANSITIONS.md), [Wiring](WIRING.md),
-[Migration](MIGRATION.md), [Coding Standards](CODING_STANDARDS.md).
+[Hierarchy](HIERARCHY.md), [Coding Standards](CODING_STANDARDS.md).
 
 ## Overview
 
@@ -20,8 +20,8 @@ below are in `SaySuomi.Navigation`, apart from `LoadingModal` in `SaySuomi.Modal
 | ------------------- | ------------------------------------------------------------------------------- |
 | `Navigator`         | Owns the stack, the current tab and back handling. Created at launch.           |
 | `AppScreen`         | Base class for every screen. Declares its layer and back behaviour.             |
-| `ModalScreen`       | `AppScreen` for popups. Adds `Attach`, `Dismissible`, `OnBack` and `OnDiscard`. |
-| `LoadingModal`      | `ModalScreen` for popups waiting on the server. Spins `LoadingIcon`.            |
+| `ModalScreen`       | `AppScreen` for modals. Adds `Attach`, `Dismissible`, `OnBack` and `OnDiscard`. |
+| `LoadingModal`      | `ModalScreen` for modals waiting on the server. Spins `LoadingIcon`.            |
 | `ModalHost`         | Presents modals: the shared dim and the modal animations.                       |
 | `ScreenTransitions` | The animation curves and durations.                                             |
 | `TransitionRunner`  | Plays one animation at a time, and always reaches its end state.                |
@@ -58,14 +58,16 @@ the top entry receives back presses.
 
 ```mermaid
 flowchart BT
-    root["Tab root: FlashcardsScreen"]
+    root["Tab root: PracticeScreen"]
+    decks["Screen: FlashcardsScreen"]
     session["Screen: FlashcardSessionScreen"]
     detail["Overlay: ScoreDetailScreen"]
     phoneme["Overlay: PhonemeScreen (top, receives back)"]
-    root --> session --> detail --> phoneme
+    root --> decks --> session --> detail --> phoneme
 ```
 
-In this example, `FlashcardsScreen` is hidden because a `Screen` layer entry covers it.
+In this example, `PracticeScreen` and `FlashcardsScreen` are hidden because a `Screen` layer entry
+covers them.
 `FlashcardSessionScreen` and `ScoreDetailScreen` stay active under their overlays.
 
 ## API
@@ -149,9 +151,9 @@ A screen cannot do this from its own `OnEnable`, because `Push` is still opening
 
 Selecting a tab whose root already shows does not run the root's `OnEnable` again, so `Navigator`
 calls the root's `OnReselected` instead, after closing what was open above it. A root re-checks there
-whatever its `OnEnable` guards. The tab bar can be tapped while a popup is open, and selecting the
+whatever its `OnEnable` guards. The tab bar can be tapped while a modal is open, and selecting the
 tab closes it. The task list therefore reopens a missing onboarding form, and the profile reopens its
-Profile not available popup.
+Profile not available modal.
 
 ## Back
 
@@ -193,9 +195,9 @@ always lands on its root. Selecting the tab whose root is already showing only c
 open above it, then calls the root's `OnReselected`.
 
 The tab bar draws above everything, the dim included, so a tab can be tapped while an overlay or
-popup is open, and selecting it closes them. Popups closed this way skip `OnBack` and `OnDiscard`.
-`SelectTab` does nothing while the top popup is not dismissible, because that popup is waiting on
-the server and the response expects it to still be open. The profile's loading popup, for example,
+modal is open, and selecting it closes them. Modals closed this way skip `OnBack` and `OnDiscard`.
+`SelectTab` does nothing while the top modal is not dismissible, because that modal is waiting on
+the server and the response expects it to still be open. The profile's loading modal, for example,
 calls `Back` to close itself, which with nothing open on Home would quit the app.
 
 The new tab slides in from the side its button is on, so `TabBar` passes its tab order to
@@ -222,8 +224,8 @@ presented:
   usable: see [Tabs](#tabs).
 - It runs the modal open and close animations.
 
-Every popup lives under `Canvas/Modals`, which draws after everything except the tab bar. A
-screen that opens one holds a reference to it, so a popup can be used from any screen.
+Every modal lives under `Canvas/Modals`, which draws after everything except the tab bar. A
+screen that opens one holds a reference to it, so a modal can be used from any screen.
 
 A tap on the dim counts as back, so it follows the same rules: a non-dismissible modal ignores it,
 `OnBack` can keep the modal open, and otherwise the modal closes. The tap is ignored while a modal
@@ -231,18 +233,18 @@ animates, because the dim stays up during the close animation, and a second tap 
 back on the screen below, which quits the app on the home tab. A modal's panel needs a Raycast Target
 `Image`, or taps on it pass through to the dim and close the modal.
 
-`ModalScreen.OnDiscard` clears a popup's form when back closes it, and records a decline where the
-popup counts one. A tap on the dim skips it while
-any input field in the popup has text, so what was typed is still there when the popup next opens.
-The popup's own back button and the back key still discard. Selecting a tab closes a popup without
+`ModalScreen.OnDiscard` clears a modal's form when back closes it, and records a decline where the
+modal counts one. A tap on the dim skips it while
+any input field in the modal has text, so what was typed is still there when the modal next opens.
+The modal's own back button and the back key still discard. Selecting a tab closes a modal without
 discarding. `ASAResultsScreen` also clears its form
 when it opens, because a comment kept from one result must not be sent with the next.
 
-`ModalScreen.OnBack` runs whenever back closes a popup, including from its own back button if
+`ModalScreen.OnBack` runs whenever back closes a modal, including from its own back button if
 that calls `Navigator.Back`. It is the place for what must happen on every close. Return true from
-it to keep the popup open.
+it to keep the modal open.
 
-`Dismissible` is false while a loading popup is waiting on the server, then true once it
+`Dismissible` is false while a loading modal is waiting on the server, then true once it
 shows an error, so back can leave a failed request but not one in progress.
 
 ## Startup and scenes
@@ -257,15 +259,15 @@ logged together, and the app still opens.
 
 Leave tab roots other than Home inactive in the scene. `Navigator` runs after scene
 objects are enabled, so an active root's `OnEnable` would already have run. For Advanced and
-Profile, that would try to open their popups before `Navigator` exists.
+Profile, that would try to open their modals before `Navigator` exists.
 
 The old `PopUpManager` must not be in the scene, because its `Start` would hide the instruction
-popup while it is open.
+modal while it is open.
 
 That launch hook runs in every scene. If a scene has no `AppScreen`, `Navigator` removes
 itself and does nothing, so scenes using the old panels are unaffected.
 
-## Opening popups from `OnEnable`
+## Opening modals from `OnEnable`
 
 A screen's `OnEnable` can open a modal, as `PhonemeScreen` does for its first-time
 instruction. `Push` and `Open` add an entry to the stack before activating it, so the modal
@@ -273,7 +275,7 @@ lands above the screen that opened it.
 
 `InstructionModal.Show` does nothing if `Navigator` does not exist yet, which happens when a
 screen is active in the scene. `Navigator` then re-enables the home tab once it is ready, so
-that `OnEnable` runs again and the popup opens.
+that `OnEnable` runs again and the modal opens.
 
 ## Network responses
 

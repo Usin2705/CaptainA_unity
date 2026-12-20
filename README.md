@@ -48,17 +48,31 @@ All authors contributed equally.
 
 - `Assets/`: Unity app source files.
 - `Packages/` and `ProjectSettings/`: Unity package and project configuration.
-- `docs/`: ASA release documentation, historical plans, legacy server notes, user behaviour events, and development notes.
+- `docs/`: app documentation, ASA release documentation, historical plans, and legacy server notes.
 - `MDD_Server/`: legacy/server-side project files kept for project context.
 - `tools/`: development tools: `format.sh` to format and lint the code, and a [fake server](tools/fake-server/README.md) to test the app without a backend.
 
 ## Documentation
 
-- [ASA release documentation](docs/asa_release/SaySuomi-ASA%20doc.pdf)
-- [ASA front-end development plan](docs/ASA_frontend_plan.md)
+**App**
+
+- [Coding standards](docs/CODING_STANDARDS.md)
+- [Screens and modals](docs/SCREENS.md)
+- [Navigation](docs/NAVIGATION.md)
+- [Transitions](docs/TRANSITIONS.md)
+- [UI wiring](docs/WIRING.md)
+- [Scene hierarchy](docs/HIERARCHY.md)
 - [ASA user behaviour events (client)](docs/USER_BEHAVIOUR.md)
-- [Legacy CaptainA pronunciation server and API notes](docs/legacy_pronunciation_server.md)
-- [Future development notes](docs/development_notes.md)
+- [Fake server](tools/fake-server/README.md)
+- [Navigation migration](docs/MIGRATION.md) (temporary)
+
+**Background and history**
+
+- [ASA release documentation](docs/asa_release/SaySuomi-ASA%20doc.pdf)
+- [ASA front-end development plan](docs/archive/ASA_frontend_plan.md)
+- [Legacy CaptainA pronunciation server and API notes](docs/archive/legacy_pronunciation_server.md)
+- [Legacy GPT vision grading](docs/archive/legacy_gpt_vision.md)
+- [Development notes](docs/archive/development_notes.md)
 
 ## Related Resources
 

@@ -4,21 +4,21 @@ How the Unity client records what learners do in the Automatic Speaking Assessme
 and sends it to the server. Server contract: dta-server `docs/USER_EVENTS.md` and
 `app/models/events.py`.
 
-Status: first draft. The system is in `Assets/Scripts/UserBehaviour/` and is called from
-the ASA screens (see [Wiring](#wiring)).
+Status: wired into the ASA screens (see [Wiring](#wiring)). The system is in
+`Assets/Scripts/UserBehaviour/`, in the `SaySuomi.UserBehaviour` namespace. For how the screens
+open and close, see [Navigation](NAVIGATION.md).
 
 ## How it works
 
-1. **Session.** Events are only recorded inside an ASA session. It starts when the task
-   list opens, after a tap on **Automatic Speaking Assessment** or at the end of onboarding
-   (`StartSession()` sends `asa_session_started` with a new `asa_session_id`), and ends
-   only when they quit: leaving the assessment
-   (`EndSession()`), closing the app, or 30 s or more in the background (after which a new
-   session starts on the task list). Ending closes any open
-   panels, then sends `asa_session_ended`, except after a kill or crash (see
-   [Lifecycle](#lifecycle-on-a-phone)). Outside a session every call does nothing.
+1. **Session.** Events are only recorded inside an ASA session. It starts when an onboarded
+   learner opens the task list or profile tab (`StartSession()` sends `asa_session_started`
+   with a new `asa_session_id`) and ends only when they quit: selecting a tab outside the
+   assessment (`EndSession()`), closing the app, or 30 s or more in the background (after which
+   the learner is returned to Home). Ending closes any open
+   panels, except after a kill or crash (see [Lifecycle](#lifecycle-on-a-phone)), then sends
+   `asa_session_ended`. Outside a session every call does nothing.
 2. **Record.** Each event is checked against the server's rules (ids ≥ 1, depth 0–1, and
-   a dimension in range, since it is cast from a popup index). Invalid ones are logged
+   a dimension in range, since it is cast from a modal index). Invalid ones are logged
    and skipped. Valid ones get an
    `event_id` and a UTC timestamp and are written to `user_events_outbox.json` straight away.
 
@@ -51,39 +51,40 @@ A panel event says _which_ panel and _what it shows_; the manager adds `active`.
   task) closes the old one first. Closing one that is not open is ignored. So calls can
   live in `OnEnable`/`OnDisable`.
 - `PanelEventWatcher.Attach(go, () => new LoadingModalToggled(id))` reports a script-less
-  popup from its own enable/disable.
+  modal from its own enable/disable.
 - `ScrollDepthReporter.Attach(scrollRect, depth => ...)` reports scroll depth once a
-  learner's scroll comes to rest (0 = top, 1 = bottom). Programmatic resets do not count.
-- Panels can overlap. The task list stays open behind the profile, and the task panel stays
-  open behind the loading popup. So `task_selection_panel_toggled` durations include profile
-  time, and `task_panel_toggled` durations include loading. The task panel closes when the
-  results open, so its durations do not include results.
+  learner's scroll comes to rest (0 = top, 1 = bottom). Programmatic resets do not count, and
+  nothing is reported while the content fits on the screen.
+- Panels can overlap. The task panel stays open behind the loading modal, so its durations
+  include loading. It closes when the results open, so they do not include results.
 
 ## Events
 
-| Event                          | Properties                           | Call                                              |
-| ------------------------------ | ------------------------------------ | ------------------------------------------------- |
-| `asa_session_started`          | `language` (see below)               | `UserEvents.StartSession()`                       |
-| `asa_session_ended`            | `reason`: quit/timeout/error         | `UserEvents.EndSession(reason)`                   |
-| `task_selection_panel_toggled` | `active`                             | `PanelOpened(new TaskSelectionPanelToggled())`    |
-| `profile_panel_toggled`        | `active`                             | `PanelOpened(new ProfilePanelToggled())`          |
-| `task_panel_toggled`           | `active`, `task_id`                  | `PanelOpened(new TaskPanelToggled(id))`           |
-| `loading_modal_toggled`        | `active`, `task_id`                  | `PanelOpened(new LoadingModalToggled(id))`        |
-| `feedback_panel_toggled`       | `active`, `task_id`, `assessment_id` | `PanelOpened(new FeedbackPanelToggled(id, aid))`  |
-| `info_modal_toggled`           | `active`, `task_id`                  | `PanelOpened(new InfoModalToggled(id))`           |
-| `dimension_modal_toggled`      | `active`, `task_id`, `dimension`     | `PanelOpened(new DimensionModalToggled(id, dim))` |
-| `mic_button_clicked`           | `button_id`, `task_id`               | `Track(new MicButtonClicked(button, id))`         |
-| `profile_panel_scrolled`       | `depth`                              | `Track(new ProfilePanelScrolled(depth))`          |
-| `feedback_panel_scrolled`      | `depth`, `task_id`                   | `Track(new FeedbackPanelScrolled(depth, id))`     |
-| `language_changed`             | `from_language`, `to_language`       | `UserEvents.LanguagePicked(from, to)`             |
+| Event                           | Properties                           | Call                                              |
+| ------------------------------- | ------------------------------------ | ------------------------------------------------- |
+| `asa_session_started`           | `language` (see below)               | `UserEvents.StartSession()`                       |
+| `asa_session_ended`             | `reason`: quit/timeout/error         | `UserEvents.EndSession(reason)`                   |
+| `task_selection_panel_toggled`  | `active`                             | `PanelOpened(new TaskSelectionPanelToggled())`    |
+| `profile_panel_toggled`         | `active`                             | `PanelOpened(new ProfilePanelToggled())`          |
+| `task_panel_toggled`            | `active`, `task_id`                  | `PanelOpened(new TaskPanelToggled(id))`           |
+| `loading_modal_toggled`         | `active`, `task_id`                  | `PanelOpened(new LoadingModalToggled(id))`        |
+| `feedback_panel_toggled`        | `active`, `task_id`, `assessment_id` | `PanelOpened(new FeedbackPanelToggled(id, aid))`  |
+| `info_modal_toggled`            | `active`, `task_id`                  | `PanelOpened(new InfoModalToggled(id))`           |
+| `dimension_modal_toggled`       | `active`, `task_id`, `dimension`     | `PanelOpened(new DimensionModalToggled(id, dim))` |
+| `mic_button_clicked`            | `button_id`, `task_id`               | `Track(new MicButtonClicked(button, id))`         |
+| `task_selection_panel_scrolled` | `depth`                              | `Track(new TaskSelectionPanelScrolled(depth))`    |
+| `task_panel_scrolled`           | `depth`, `task_id`                   | `Track(new TaskPanelScrolled(depth, id))`         |
+| `profile_panel_scrolled`        | `depth`                              | `Track(new ProfilePanelScrolled(depth))`          |
+| `feedback_panel_scrolled`       | `depth`, `task_id`                   | `Track(new FeedbackPanelScrolled(depth, id))`     |
+| `language_changed`              | `from_language`, `to_language`       | `UserEvents.LanguagePicked(from, to)`             |
 
-`task_id` is the server id (1-based): use `ASAPanel.CurrentServerTaskId`, not the array index.
+`task_id` is the server id (1-based): use `ASATaskScreen.CurrentServerTaskId`, not the array index.
 
 `language_changed` uses Unity locale codes (`en`, `fi`, `fa`, ...). `LanguageDropdown` calls
 `LanguagePicked` on every pick. Inside a session the event is sent at once. A pick outside a
-session (the Advanced tab) cannot be sent then, so the manager remembers the language the
-server last heard about, and the next session start sends one `language_changed` from it to the
-current language, right after `asa_session_started`. Switching back before then sends nothing.
+session cannot be sent then, so the manager remembers the language the server last heard about,
+and the next session start sends one `language_changed` from it to the current language, right
+after `asa_session_started`. Switching back before then sends nothing.
 
 `asa_session_started` also carries `language`, the app language when the session starts,
 so every session's language is known even if the learner never changes it. It needs the
@@ -96,15 +97,15 @@ To add an event: copy the closest struct in `UserEventModels.cs`, change `Name`,
 
 ## Lifecycle on a phone
 
-| Situation                        | What happens                                                                                                                                                               |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| App goes to background           | Time it was left saved; queued events sent.                                                                                                                                |
-| Back in under 30 s               | Same session continues.                                                                                                                                                    |
-| Back after 30 s or more          | Session ends as `timeout` at the time it was left. A new session (new `asa_session_id`) starts on the task list, and `UserEvents.SessionTimedOut` tells the UI to show it. |
-| App killed in background / crash | Next launch ends that session as `timeout` at last-seen time.                                                                                                              |
-| App quits normally               | Session ends as `quit`.                                                                                                                                                    |
-| Account deleted                  | `UserEvents.Forget()` drops the session and queue unsent.                                                                                                                  |
-| Offline                          | Events stay queued; max 200 on device, oldest dropped first.                                                                                                               |
+| Situation                        | What happens                                                                                                                                                                    |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| App goes to background           | Time it was left saved; queued events sent.                                                                                                                                     |
+| Back in under 30 s               | Same session continues.                                                                                                                                                         |
+| Back after 30 s or more          | Session ends as `timeout` at the time it was left, and `UserEvents.SessionTimedOut` sends the learner to Home. The next visit to the task list or profile starts a new session. |
+| App killed in background / crash | Next launch ends that session as `timeout` at last-seen time.                                                                                                                   |
+| App quits normally               | Session ends as `quit`.                                                                                                                                                         |
+| Account deleted                  | `UserEvents.Forget()` drops the session and queue unsent.                                                                                                                       |
+| Offline                          | Events stay queued; max 200 on device, oldest dropped first.                                                                                                                    |
 
 After a kill or crash:
 
@@ -125,68 +126,46 @@ After a kill or crash:
 | `UserEventOutbox.cs`                 | On-device queue (JSON file, max 200).                          |
 | `UserEventSender.cs`                 | One HTTP POST; maps status codes to outcomes.                  |
 | `Assets/Scripts/Utils/JsonWriter.cs` | Minimal JSON writer for the payload (`SaySuomi.Utils`).        |
-| `PanelEventWatcher.cs`               | Reports popup open/close from enable/disable.                  |
+| `PanelEventWatcher.cs`               | Reports modal open/close from enable/disable.                  |
 | `ScrollDepthReporter.cs`             | Reports scroll depth at rest.                                  |
 
 ## Wiring
 
-All of it is in code, so the scene does not change.
+- **Session:** `ASASession.Start()` calls `StartSession()` and subscribes to
+  `Navigator.TabChanged` and `UserEvents.SessionTimedOut`. Selecting a tab other than the task list or profile calls `EndSession()`.
+  Back on an ASA tab selects Home, so this covers back too. It subscribes on the first start,
+  because `Bind` runs before Navigator exists on screens that are active in the scene.
+- **Start:** `ASATaskListScreen.OnEnable`, once `onboarding.ShowIfNeeded()` returns false, and
+  `ASAProfileScreen.OnEnable`, once onboarding is complete. The profile is its own tab, so it can
+  start the session, and moving between the two ASA tabs keeps it. Also in
+  `ASAOnboarding.FinishSending` once the server confirms the user, through the callback
+  `ASATaskListScreen` passes to `Bind`: the task list is already open under the form, so its
+  `OnEnable` does not run again. `ASAUser.Clear` calls `Forget()` first.
+- **Task list / profile:** open in `OnEnable`, close in `OnDisable`. The task list is disabled
+  while a task or results cover it, so it reports as closed during that time.
+- **Task panel:** open in `ASATaskScreen.DisplayTask`, because `OnEnable` runs before the task is
+  known, and close in `OnDisable`. It is also disabled while results cover it, so
+  `task_panel_toggled` closes when results open. Results never return to the task screen.
+- **Mic:** `TrackMicButton(...)` in the click handlers of the record, stop and replay buttons in
+  `ASATaskScreen`. Only taps count, so not in `StopRecording`: the timer running out and back also
+  call it. The stop-replay button is not tracked.
+- **Results:** `FeedbackPanelToggled` first in `ASAResultsScreen.OnEnable`, so the results open
+  before the info modal that can appear on top of them.
+- **Modals:** `PanelEventWatcher` on `TaskSendingModal`, which adds its own, and on the info and
+  dimension modals in `ASAResultsScreen.Bind`, alongside their `ModalScreen`. Ids come from
+  `NetworkManager.Assessment`, and the modal index is the score order, which `ScoreDimension`
+  follows.
+- **Scroll:** `ScrollDepthReporter` on the results ScrollView, on the task text's scroll view,
+  and on the task list's and the profile screen's own ScrollRect. Not on the background form,
+  which is open before consent is sent and the session starts.
+- **Timeout:** `ASASession` handles `UserEvents.SessionTimedOut`, because it can happen on any screen
+  in the assessment. The handler selects Home, which closes everything in the
+  assessment, and `ASATaskScreen.OnDisable` cancels a recording. A modal waiting on the server
+  (`Dismissible` false) stays open, because `SelectTab` does not close those. Nothing is recorded
+  from then until the learner next opens the task list or profile.
+- **Language:** the `LanguageDropdown` prefab uses `Assets/Scripts/Utils/LanguageDropdown.cs`,
+  shared with the old UI, which calls `LanguagePicked`.
 
-Each box is a screen with the calls it owns: "open" is `PanelOpened` and "close" is
-`PanelClosed`. Each arrow is something the learner does, with any session call it makes.
+## Open questions
 
-```mermaid
-flowchart TD
-    Advanced(["Advanced tab (AdvancePanel)"])
-    Elsewhere(["Another tab"])
-
-    subgraph Session["Inside a session"]
-        TaskList["<b>Task list</b> (TaskPanel)<br/>open: OnEnable<br/>close: OnDisable"]
-        Profile["<b>Profile</b> (ASAProfilePanel)<br/>open: OnEnable<br/>close: OnDisable<br/>scroll: ScrollDepthReporter, set in Awake"]
-        Task["<b>Task</b> (ASAPanel)<br/>open: DisplayTask<br/>close: OnResultsButtonClicked, OnDisable<br/>mic: Track on record, replay and stop-recording taps"]
-        Loading["<b>Loading popup</b><br/>PanelEventWatcher, set in ASAPanel.Awake"]
-        Results["<b>Results</b> (FeedbackPanel)<br/>open: OnEnable<br/>close: OnDisable<br/>scroll: ScrollDepthReporter, set in Awake"]
-        Popups["<b>Info and dimension popups</b><br/>PanelEventWatcher, set in FeedbackPanel.Awake"]
-    end
-
-    Advanced -->|"ASA tap, consent and form done<br/>StartSession in ProceedToASA"| TaskList
-    Advanced -->|"onboarding succeeds<br/>StartSession in GetUserInput"| TaskList
-    TaskList -->|"back button<br/>EndSession"| Advanced
-    TaskList -->|"tap profile"| Profile
-    Profile -->|"back"| TaskList
-    Profile -->|"account deleted<br/>Forget in ClearLocalASAData"| Advanced
-    TaskList -->|"tap task"| Task
-    Task -->|"back"| TaskList
-    Task -->|"send"| Loading
-    Loading -->|"back after a failed upload"| Task
-    Loading -->|"results<br/>closes the task, switches ASAPanel off"| Results
-    Results <-->|"tap info or a dimension"| Popups
-    Results -->|"new task"| TaskList
-    Session -.->|"EndSession in AdvancePanel.OnDisable"| Elsewhere
-```
-
-- **Start:** not at the tap. A learner still on the consent or background form is not on the
-  server yet, so their events would be refused.
-- **End:** closing the app is automatic, so it needs no call from a screen.
-- **Mic:** `Track(...)` is in `OnRecordButtonClicked`, `OnReplayButtonClicked` and the
-  stop-recording button's listener (`pauseButtonGO`). It is not in `StopRecord`, because the
-  timer running out and the back button also call that, and only taps count. The stop-replay
-  button (`OnStopReplayButtonClicked`) is not tracked.
-- **Results:** `OnResultsButtonClicked` closes the task with `PanelClosed`, then switches
-  `ASAPanel` off. The close is explicit, so it does not depend on the panel being hidden.
-  Closing the first-time info popup on the results switches `ASAPanel` back on, without
-  reopening the task event. So the new task handler switches it off again, and no task stays
-  active under the task list.
-- **Results ids:** the feedback panel and its popups read `task_id` and `assessment_id` from
-  `asrResultASA`, the result on screen.
-- **Timeout:** `AdvancePanel` subscribes to `UserEvents.SessionTimedOut` in `OnEnable` and
-  unsubscribes in `OnDisable`. The manager only ends the old session, so the handler starts the
-  new one and reports the task list as open. It then switches off the current task (`ASAPanelGO`),
-  results (`feedbackPanelGO`), the assessment loading popup (`loadingPopUpGO`) and the
-  profile, then switches on the task list (`taskPanelGO`). `ASAPanel.OnDisable` cancels a
-  recording in progress. The task, results and profile screens each have their own dim panel
-  and reset it in `OnEnable`, and the feedback and profile panels also close their popups
-  there, so none reappears on the next visit. The task list is different: `LoadingPopUpProfile`
-  and its dim panel stay on through a timeout. `NetworkManager` clears them when the profile
-  loads, which then opens the profile in the new session, and the popup's back button also
-  clears them.
+- What should trigger `reason: error`? Nothing does yet.

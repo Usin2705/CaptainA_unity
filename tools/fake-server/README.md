@@ -29,6 +29,9 @@ real server before release.
 
 To go back to a real backend, restore your real values in `Secret.cs`.
 
+To test a first launch, use **Edit > Clear All PlayerPrefs** in the Editor. Fake server users
+are separate: restarting the server forgets them.
+
 ## Running it from Unity
 
 **Tools > Fake Server** opens a window that starts and stops the server and changes its settings
