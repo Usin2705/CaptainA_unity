@@ -94,6 +94,9 @@ public void PopToRoot();
 // Clears the stack. Does nothing when already on the root of that tab.
 public void SelectTab(AppScreen tabRoot);
 
+// SelectTab with the Home tab.
+public void GoHome();
+
 // SelectTab, then Push, in one slide. The tab root stays hidden until back reveals it.
 public T PushOnTab<T>(AppScreen tabRoot)
     where T : AppScreen;
@@ -278,16 +281,16 @@ that `OnEnable` runs again and the popup opens.
 sends requests, stores results, and reports back through callbacks. The requesting screen
 then updates its own UI and decides where to go.
 
-| Request              | Callback receives | Handled by                             |
-| -------------------- | ----------------- | -------------------------------------- |
-| `CreateUser`         | `bool`            | `ASAOnboarding`                        |
-| `DeleteUser`         | `bool`            | `ProfileDeleteModal`                   |
-| `FetchProfile`       | `bool`            | `ASAProfileScreen`                     |
-| `SetLevel`           | `bool`            | `ASAProfileScreen`                     |
-| `SendFeedback`       | `bool`, optional  | Task list, profile, `FeedbackAutoSend` |
-| `AssessSpeech`       | `bool`            | `ASATaskScreen`                        |
-| `ScorePronunciation` | `bool`            | Freestyle, flashcard session           |
-| `ScoreNumber`        | `bool`            | `NumberGameScreen`                     |
+| Request              | Callback receives | Handled by                          |
+| -------------------- | ----------------- | ----------------------------------- |
+| `CreateUser`         | `bool`            | `ASAOnboarding`                     |
+| `DeleteUser`         | `bool`            | `ProfileDeleteModal`                |
+| `FetchProfile`       | `bool`            | `ASAProfileScreen`                  |
+| `SetLevel`           | `bool`            | `ASAProfileScreen`                  |
+| `SendFeedback`       | `bool`, optional  | `FeedbackModal`, `FeedbackAutoSend` |
+| `AssessSpeech`       | `bool`            | `ASATaskScreen`                     |
+| `ScorePronunciation` | `bool`            | Freestyle, flashcard session        |
+| `ScoreNumber`        | `bool`            | `NumberGameScreen`                  |
 
 After a failure, read `LastError` in the callback. These classes support `NetworkManager`:
 
@@ -312,6 +315,6 @@ After a failure, read `LastError` in the callback. These classes support `Networ
   `Secret.cs` has no endpoint, so nothing is sent.
 
 A coroutine runs on whichever object started it and stops if that object is disabled. A
-request that must outlive a screen runs on `NetworkManager` instead: `FeedbackAutoSend`, because
+request that must outlive a screen runs on `NetworkManager` instead: `FeedbackModal`, because it closes when the answer is sent, `FeedbackAutoSend`, because
 the task screen hides behind Results, and the profile reload, because the task list is hidden
 behind the profile.

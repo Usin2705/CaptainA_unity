@@ -101,13 +101,13 @@ To add an event: copy the closest struct in `UserEventModels.cs`, change `Name`,
 ## Wiring
 
 - **Session:** `ASASession.Start()` calls `StartSession()` and subscribes to
-  `Navigator.TabChanged`. Selecting a tab other than the task list or profile calls `EndSession()`.
+  `Navigator.TabChanged` and `UserEvents.SessionTimedOut`. Selecting a tab other than the task list or profile calls `EndSession()`.
   Back on an ASA tab selects Home, so this covers back too. It subscribes on the first start,
   because `Bind` runs before Navigator exists on screens that are active in the scene.
 - **Start:** `ASATaskListScreen.OnEnable`, once `onboarding.ShowIfNeeded()` returns false, and
   `ASAProfileScreen.OnEnable`, once onboarding is complete. The profile is its own tab, so it can
   start the session, and moving between the two ASA tabs keeps it. Also in
-  `ASAOnboarding.GetUserInput` once the server confirms the user, through the callback
+  `ASAOnboarding.FinishSending` once the server confirms the user, through the callback
   `ASATaskListScreen` passes to `Bind`: the task list is already open under the form, so its
   `OnEnable` does not run again. `ASAUser.Clear` calls `Forget()` first.
 - **Task list / profile:** open in `OnEnable`, close in `OnDisable`. The task list is disabled
@@ -127,9 +127,8 @@ To add an event: copy the closest struct in `UserEventModels.cs`, change `Name`,
 - **Scroll:** `ScrollDepthReporter` on the results ScrollView, on the task text's scroll view,
   and on the task list's and the profile screen's own ScrollRect. Not on the background form,
   which is open before consent is sent and the session starts.
-- **Timeout:** `ASATaskListScreen.Bind` subscribes to `UserEvents.SessionTimedOut`, and
-  `OnDestroy` unsubscribes. Not in `OnEnable`, because `OnDisable` would stop listening while a
-  task covers the task list. The handler selects Home, which closes everything in the
+- **Timeout:** `ASASession` handles `UserEvents.SessionTimedOut`, because it can happen on any screen
+  in the assessment. The handler selects Home, which closes everything in the
   assessment, and `ASATaskScreen.OnDisable` cancels a recording. A popup waiting on the server
   (`Dismissible` false) stays open, because `SelectTab` does not close those. Nothing is recorded
   from then until the learner next opens the task list or profile.

@@ -12,7 +12,7 @@ namespace SaySuomi.Modals
     /// </summary>
     public sealed class FeedbackQuestion : MonoBehaviour
     {
-        [Tooltip("Each toggle needs an OptionValue holding the value sent to the server.")]
+        [Tooltip("Each toggle needs a RatingOption.")]
         [SerializeField]
         private ToggleGroup ratings;
 
@@ -28,10 +28,17 @@ namespace SaySuomi.Modals
 
         public TMP_InputField Comment => comment;
 
-        public bool HasRating => Array.Exists(Toggles, toggle => toggle.isOn);
+        public bool HasRating => SelectedToggle != null;
+
+        /// <summary>The chosen rating, from 1 to 5, or null if there is none.</summary>
+        public int? SelectedRating =>
+            HasRating ? SelectedToggle.GetComponent<RatingOption>().Value : null;
 
         /// <summary>The server needs a rating with every comment, so this cannot be sent.</summary>
         public bool HasUnratedComment => !HasRating && !string.IsNullOrEmpty(comment.text);
+
+        // Not from the ToggleGroup, because it does not know its toggles while it is hidden.
+        private Toggle SelectedToggle => Array.Find(Toggles, toggle => toggle.isOn);
 
         private Toggle[] Toggles => toggles ??= ratings.GetComponentsInChildren<Toggle>(true);
 

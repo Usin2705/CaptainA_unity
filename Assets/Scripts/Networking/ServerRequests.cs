@@ -72,16 +72,12 @@ namespace SaySuomi.Networking
             return Json(Secret.ASA_SET_LEVEL_URL, Patch, body);
         }
 
-        public static UnityWebRequest SendFeedback(
-            string feedbackType,
-            string grade,
-            string comment
-        )
+        public static UnityWebRequest SendFeedback(string feedbackType, int rating, string comment)
         {
             JsonWriter body = new JsonWriter()
                 .BeginObject()
                 .String("guid", ASAUser.Guid)
-                .Int("reaction_value", grade[^1] - '0')
+                .Int("reaction_value", rating)
                 .String("feedback_classification", feedbackType);
 
             // The server answers 422 if this is missing for a recording or sent for anything else.

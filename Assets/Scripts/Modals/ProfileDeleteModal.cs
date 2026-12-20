@@ -64,8 +64,7 @@ namespace SaySuomi.Modals
                 return false;
             }
 
-            Navigator navigator = Navigator.GetManager();
-            navigator.SelectTab(navigator.Get<HomeScreen>());
+            Navigator.GetManager().GoHome();
             return true;
         }
 

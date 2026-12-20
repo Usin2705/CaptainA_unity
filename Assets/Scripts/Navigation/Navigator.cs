@@ -59,7 +59,7 @@ namespace SaySuomi.Navigation
 
             home = Get<HomeScreen>();
 
-            BindAllScreens();
+            BindAllScreens(found);
             AddBackButtons();
 
             foreach (AppScreen screen in found)
@@ -319,6 +319,12 @@ namespace SaySuomi.Navigation
             );
         }
 
+        /// <summary>Selects the Home tab.</summary>
+        public void GoHome()
+        {
+            SelectTab(home);
+        }
+
         /// <summary>
         /// Selects a tab and opens a screen above its root in one slide from what shows now,
         /// rather than a tab slide cut short by a push. Back then returns to that root.
@@ -452,7 +458,7 @@ namespace SaySuomi.Navigation
 
             if (CurrentTab != home)
             {
-                SelectTab(home);
+                GoHome();
                 return;
             }
 
@@ -466,9 +472,9 @@ namespace SaySuomi.Navigation
         /// failing does not stop the others, so they are all reported together, and the app
         /// still opens for whatever else needs testing.
         /// </summary>
-        private void BindAllScreens()
+        private static void BindAllScreens(AppScreen[] found)
         {
-            foreach (AppScreen screen in screens.Values)
+            foreach (AppScreen screen in found)
             {
                 try
                 {

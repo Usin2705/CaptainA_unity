@@ -1,7 +1,6 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.Linq;
 using SaySuomi.Diagnostics;
 using SaySuomi.Managers;
 using SaySuomi.Modals;
@@ -10,6 +9,7 @@ using SaySuomi.Networking;
 using SaySuomi.Storage;
 using SaySuomi.Transitions;
 using SaySuomi.UserBehaviour;
+using SaySuomi.Utils;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Localization;
@@ -102,22 +102,12 @@ namespace SaySuomi.Screens
 
         [Header("Feedback Modal")]
         [SerializeField]
-        private GameObject feedbackModalGO;
-
-        [SerializeField]
-        private Button feedbackBackButton;
-
-        [SerializeField]
-        private Button feedbackSendButton;
-
-        [SerializeField]
-        private FeedbackQuestion comparisonQuestion;
+        private FeedbackModal feedbackModal;
 
         private readonly List<CanvasGroup> contentGroups = new();
 
         private ProfileLoadingModal loadingModal;
         private ModalScreen onboardingNeededModal;
-        private ModalScreen feedbackModal;
 
         private LocalizedTextHelper levelDescriptionLabel;
         private LocalizedTextHelper performanceLabel;
@@ -161,11 +151,11 @@ namespace SaySuomi.Screens
             noticeLabel = new LocalizedTextHelper(insufficientDataText);
 
             ButtonWiring.Replace(settingsButton, () => navigator.Open<ProfileSettingsModal>());
+            ButtonWiring.Replace(feedbackButton, () => feedbackModal.Show("comparison_ui"));
             ButtonWiring.Replace(advanceLevelButton, () => ChangeLevel(1));
             ButtonWiring.Replace(revertLevelButton, () => ChangeLevel(-1));
 
             BindOnboardingNeededModal(navigator);
-            BindFeedbackModal(navigator);
             AddContentGroups(scrollRect.content);
 
             ScrollDepthReporter.Attach(
@@ -260,7 +250,7 @@ namespace SaySuomi.Screens
             // unfinished consent or background form does.
             onboardingNeededModal.OnBack = () =>
             {
-                navigator.SelectTab(navigator.Get<HomeScreen>());
+                navigator.GoHome();
                 return true;
             };
 
@@ -268,19 +258,6 @@ namespace SaySuomi.Screens
                 onboardingContinueButton,
                 () => navigator.SelectTab(navigator.Get<ASATaskListScreen>())
             );
-        }
-
-        private void BindFeedbackModal(Navigator navigator)
-        {
-            feedbackModal = ModalScreen.Attach(feedbackModalGO);
-            feedbackModal.OnDiscard = comparisonQuestion.Clear;
-
-            ButtonWiring.Replace(feedbackButton, () => navigator.Open(feedbackModal));
-            ButtonWiring.Replace(feedbackBackButton, () => navigator.Back());
-            ButtonWiring.Replace(feedbackSendButton, SendFeedback);
-
-            comparisonQuestion.Changed += UpdateSendButton;
-            UpdateSendButton();
         }
 
         // Everything fades in with the profile except the settings button, which works without one.
@@ -557,28 +534,6 @@ namespace SaySuomi.Screens
         {
             advanceLevelButton.interactable = isInteractable;
             revertLevelButton.interactable = isInteractable;
-        }
-
-        private void UpdateSendButton()
-        {
-            feedbackSendButton.interactable = comparisonQuestion.HasRating;
-        }
-
-        // Send is only enabled once there is a rating.
-        private void SendFeedback()
-        {
-            Toggle rating = comparisonQuestion.Ratings.ActiveToggles().First();
-
-            StartCoroutine(
-                Network.SendFeedback(
-                    "comparison_ui",
-                    rating.GetComponent<OptionValue>().value,
-                    comparisonQuestion.Comment.text
-                )
-            );
-
-            // OnDiscard resets the form.
-            Navigator.GetManager().Back();
         }
     }
 }

@@ -1,14 +1,21 @@
-using System.Linq;
 using SaySuomi.Diagnostics;
-using SaySuomi.Managers;
 using SaySuomi.Modals;
 using SaySuomi.Navigation;
+using SaySuomi.Storage;
 using SaySuomi.UserBehaviour;
+using SaySuomi.Utils;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace SaySuomi.Screens
 {
+    /// <summary>
+    /// The list of speaking tasks, which is the root of the Advanced tab.
+    ///
+    /// The tasks need an account on the server, so <see cref="ASAOnboarding"/> covers the list with
+    /// the consent and background forms until both are done. After that, the list also asks for
+    /// feedback about the app at regular intervals.
+    /// </summary>
     public class ASATaskListScreen : AppScreen
     {
         [Header("Task List")]
@@ -18,59 +25,26 @@ namespace SaySuomi.Screens
 
         [Header("Feedback Modal")]
         [SerializeField]
-        private GameObject overallFeedbackPopUpGO;
-
-        [SerializeField]
-        private Button feedbackBackButton;
-
-        [SerializeField]
-        private Button feedbackSendButton;
-
-        [SerializeField]
-        private FeedbackQuestion overallQuestion;
+        private FeedbackModal feedbackModal;
 
         [Header("Onboarding")]
         [Tooltip("The consent and background forms, owed before the tasks can be used.")]
         [SerializeField]
         private ASAOnboarding onboarding;
 
-        private ModalScreen overallFeedbackModal;
-
         public override bool IsTabRoot => true;
 
         protected override void Bind()
         {
-            Navigator navigator = Navigator.GetManager();
-
             // A first-time learner has no account until the form is sent, and the task list is
             // already open under it then, so OnEnable does not run again.
             onboarding.Bind(StartTracking);
 
-            // Here rather than in OnEnable, because a task covering the task list disables it.
-            UserEvents.SessionTimedOut += ShowHomeAfterTimeout;
+            BindTaskButtons();
 
-            for (int i = 0; i < taskButtons.Length; i++)
-            {
-                int task = i;
-                ButtonWiring.Replace(taskButtons[i], () => OpenTask(task));
-            }
-            ButtonWiring.Replace(feedbackSendButton, SendOverallFeedback);
-            ButtonWiring.Replace(feedbackBackButton, () => navigator.Back());
-
-            overallFeedbackModal = ModalScreen.Attach(overallFeedbackPopUpGO);
-
-            // Declining restarts the count, exactly as answering does. It used to only
-            // hide the window and write nothing, so every return to the task list
-            // reopened it and the only ways out were sending feedback or completing
-            // another task.
-            overallFeedbackModal.OnDiscard = () =>
-            {
-                MarkOverallFeedbackAsked();
-                overallQuestion.Clear();
-            };
-
-            overallQuestion.Changed += UpdateSendButton;
-            UpdateSendButton();
+            // Runs after sending and after declining, so that declining also waits a full interval
+            // before the learner is asked again.
+            feedbackModal.OnDiscard += ASAUser.MarkOverallFeedbackAsked;
 
             ScrollDepthReporter.Attach(
                 GetComponent<ScrollRect>(),
@@ -84,10 +58,7 @@ namespace SaySuomi.Screens
             if (!onboarding.ShowIfNeeded())
             {
                 StartTracking();
-
-                Log.Info(nameof(ASATaskListScreen), PlayerPrefs.GetInt("TasksSent"));
-                // Ask general feedback if number of completed tasks so far is a multiple of 5
-                OverallFeedback();
+                AskForFeedbackIfDue();
             }
 
             // Last, so it opens above the forms and is read before them.
@@ -103,11 +74,6 @@ namespace SaySuomi.Screens
             UserEvents.PanelClosed<TaskSelectionPanelToggled>();
         }
 
-        private void OnDestroy()
-        {
-            UserEvents.SessionTimedOut -= ShowHomeAfterTimeout;
-        }
-
         // Selecting the Advanced tab closes an open form without leaving the task list, so
         // the missing form opens again here.
         public override void OnReselected()
@@ -115,70 +81,13 @@ namespace SaySuomi.Screens
             onboarding.ShowIfNeeded();
         }
 
-        private void UpdateSendButton()
-        {
-            feedbackSendButton.interactable = overallQuestion.HasRating;
-        }
-
-        private void SendOverallFeedback()
-        {
-            var overallRating = overallQuestion.Ratings.ActiveToggles().FirstOrDefault();
-            string comment_overall = overallQuestion.Comment.text;
-
-            // Send feedback to server
-            StartCoroutine(
-                NetworkManager
-                    .GetManager()
-                    .SendFeedback(
-                        "overall_experience",
-                        overallRating.GetComponent<OptionValue>().value,
-                        comment_overall
-                    )
-            );
-
-            // OnDiscard resets the form and records that the learner was asked.
-            Navigator.GetManager().Back();
-        }
-
-        /// <summary>
-        /// Restarts the countdown to the next overall-feedback ask.
-        ///
-        /// Called for both Send and Cancel: what is recorded is that the learner was asked at
-        /// this point, not what they said. That is enough to pace the question, and it means
-        /// declining is respected for a full interval rather than until the next task.
-        ///
-        /// Saved immediately - a decision lost to the app being killed is a learner who gets
-        /// asked again anyway, which is the behaviour this exists to stop.
-        /// </summary>
-        private void MarkOverallFeedbackAsked()
-        {
-            PlayerPrefs.SetInt(
-                Const.PREF_OVERALL_FEEDBACK_ASKED_AT,
-                PlayerPrefs.GetInt("TasksSent", 0)
-            );
-            PlayerPrefs.Save();
-        }
-
-        private void StartTracking()
+        private static void StartTracking()
         {
             ASASession.Start();
             UserEvents.PanelOpened(new TaskSelectionPanelToggled());
         }
 
-        /// <summary>
-        /// The session timed out in the background, so the learner goes to Home, and the next
-        /// visit to the task list or profile starts a new one. This closes whatever is open,
-        /// including a task that was recording. A popup waiting on the server stays, because
-        /// SelectTab does not close those.
-        /// </summary>
-        private static void ShowHomeAfterTimeout()
-        {
-            Navigator navigator = Navigator.GetManager();
-            navigator.SelectTab(navigator.Get<HomeScreen>());
-        }
-
-        // The task buttons differ only by index.
-        private void OpenTask(int taskIndex)
+        private static void OpenTask(int taskIndex)
         {
             // Null when onboarding is not complete, and the task list shows the forms instead.
             ASATaskScreen taskScreen = Navigator.GetManager().Push<ASATaskScreen>();
@@ -188,22 +97,23 @@ namespace SaySuomi.Screens
             }
         }
 
-        private void OverallFeedback()
+        private void BindTaskButtons()
         {
-            // Ask for overall feedback once Const.ASA_OVERALL_FEEDBACK_EVERY tasks have been
-            // completed since the last time we asked.
-            //
-            // Deliberately >= rather than landing on a multiple. The check only runs when the
-            // task list opens, so an exact test silently skipped anyone who finished their
-            // tenth task and went straight on to an eleventh - the one moment they were owed
-            // the question was the one moment nobody was looking. A backlog cannot be missed:
-            // it just waits until they next open the list.
-            int tasksSent = PlayerPrefs.GetInt("TasksSent", 0);
-            int askedAt = PlayerPrefs.GetInt(Const.PREF_OVERALL_FEEDBACK_ASKED_AT, 0);
-
-            if (tasksSent - askedAt >= Const.ASA_OVERALL_FEEDBACK_EVERY)
+            for (int i = 0; i < taskButtons.Length; i++)
             {
-                Navigator.GetManager().Open(overallFeedbackModal);
+                // A copy, because every handler would otherwise share the final value of i.
+                int taskIndex = i;
+                ButtonWiring.Replace(taskButtons[i], () => OpenTask(taskIndex));
+            }
+        }
+
+        private void AskForFeedbackIfDue()
+        {
+            Log.Info(nameof(ASATaskListScreen), "Tasks sent: " + ASAUser.TasksSent);
+
+            if (ASAUser.IsOverallFeedbackDue)
+            {
+                feedbackModal.Show("overall_experience");
             }
         }
     }

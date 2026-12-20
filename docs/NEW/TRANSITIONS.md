@@ -15,7 +15,7 @@ How navigation is animated. The animations use coroutines, with no extra package
 | App launch or quit       | None                                                              | –        |
 
 Durations are constants in `ScreenTransitions`, except the form error's, which is in
-`ASAOnboarding`. 0 makes a transition instant. All animations use unscaled time and an
+`FormError`. 0 makes a transition instant. All animations use unscaled time and an
 ease-out curve. Navigation animations change a screen's `CanvasGroup` and root
 `RectTransform`.
 

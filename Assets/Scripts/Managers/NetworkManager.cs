@@ -3,6 +3,7 @@ using System.Collections;
 using SaySuomi.Diagnostics;
 using SaySuomi.Networking;
 using SaySuomi.Storage;
+using SaySuomi.Utils;
 using UnityEngine;
 using UnityEngine.Networking;
 
@@ -175,17 +176,17 @@ namespace SaySuomi.Managers
         }
 
         /// <summary>Sends the user's opinion of a result, a screen or the app.</summary>
-        /// <param name="grade">An OptionValue ending in a digit from 1 to 5.</param>
+        /// <param name="rating">From 1 to 5.</param>
         public IEnumerator SendFeedback(
             string feedbackType,
-            string grade,
+            int rating,
             string comment,
             Action<bool> onDone = null
         )
         {
             using UnityWebRequest request = ServerRequests.SendFeedback(
                 feedbackType,
-                grade,
+                rating,
                 comment
             );
             yield return request.SendWebRequest();

@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using SaySuomi.Modals;
 using SaySuomi.Navigation;
+using SaySuomi.Utils;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;

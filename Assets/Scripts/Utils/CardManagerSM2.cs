@@ -11,6 +11,7 @@
 */
 using System;
 using System.Collections.Generic;
+using SaySuomi.Utils;
 using UnityEngine;
 
 public class CardManagerSM2

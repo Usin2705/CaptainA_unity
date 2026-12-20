@@ -1,5 +1,6 @@
 using System.Collections;
 using SaySuomi.Diagnostics;
+using SaySuomi.Utils;
 using UnityEngine;
 using UnityEngine.Networking;
 using UnityEngine.UI;

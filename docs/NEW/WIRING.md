@@ -7,21 +7,22 @@ For naming, member order and Inspector layout, see [Coding Standards](CODING_STA
 
 ## Rules
 
-| Need                        | Do this                                                                                                        |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Child object or component   | A `[SerializeField]` field, assigned in the Inspector                                                          |
-| Button click                | `ButtonWiring.Replace(button, Handler)` once, in `Bind`                                                        |
-| Back control                | Your own button calling `Navigator.Back`, or override `ShowsBackButton` to get the shared one                  |
-| Localized text              | `new LocalizedString(table, key)`                                                                              |
-| Another screen              | Ask `Navigator` by type. Never hold a reference to a screen.                                                   |
-| Screen layer                | Override `Layer`                                                                                               |
-| Object outside the screen   | Give it a class, and ask `Navigator` for it or look for it with `GetComponentInChildren`                       |
-| Value carried by an object  | A component holding the value, such as `OptionValue` or `FlashcardDeck`. Never read it from the object's name. |
-| Popup with no logic         | `ModalScreen.Attach(popupGO, dismissible)` from the owning screen                                              |
-| Popup waiting on the server | A `LoadingModal` component on the popup, with its `icon` assigned, which it spins                              |
-| Reset on closing a popup    | `modal.OnDiscard`, which a tap on the dim skips while text is typed                                            |
-| Rating with a comment       | The `FeedbackQuestion` prefab. Its `Changed` event updates whether the send button can be pressed              |
-| Durations and constants     | Constants in code                                                                                              |
+| Need                        | Do this                                                                                                          |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Child object or component   | A `[SerializeField]` field, assigned in the Inspector                                                            |
+| Button click                | `ButtonWiring.Replace(button, Handler)` once, in `Bind`                                                          |
+| Back control                | Your own button calling `Navigator.Back`, or override `ShowsBackButton` to get the shared one                    |
+| Localized text              | `new LocalizedString(table, key)`                                                                                |
+| Another screen              | Ask `Navigator` by type. Never hold a reference to a screen.                                                     |
+| Screen layer                | Override `Layer`                                                                                                 |
+| Object outside the screen   | Give it a class, and ask `Navigator` for it or look for it with `GetComponentInChildren`                         |
+| Value carried by an object  | A component holding the value, such as `OptionRow` or `FlashcardDeck`. Never read it from the object's name.     |
+| Popup with no logic         | `ModalScreen.Attach(popupGO, dismissible)` from the owning screen                                                |
+| Popup waiting on the server | A `LoadingModal` component on the popup, with its `icon` assigned, which it spins                                |
+| Reset on closing a popup    | `modal.OnDiscard`, which a tap on the dim skips while text is typed                                              |
+| Rating with a comment       | The `FeedbackQuestion` prefab. Its `Changed` event updates whether the send button can be pressed                |
+| Modal with one rating       | A `FeedbackModal` component on the modal, held in a field, because several screens have one. Open it with `Show` |
+| Durations and constants     | Constants in code                                                                                                |
 
 A serialized reference keeps working when its object is renamed or moved.
 
@@ -44,7 +45,7 @@ so a migrated button cannot fire twice and its entries do not have to be cleared
 - `TabButton`: its screen and its two icons
 - `FlashcardDeck`: its deck file name, whether it is the secret deck, and its text and
   progress bar
-- `OptionValue`: the value a toggle sends to the server
+- `OptionRow` and `RatingOption`: the value a toggle sends to the server
 - `ModalDim`: its colour and transparency, on its `Image`, which also needs Raycast Target on, so that
   it blocks taps below and a tap on it goes back
 - Layout and visual values on UI components

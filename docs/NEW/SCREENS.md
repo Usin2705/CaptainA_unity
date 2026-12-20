@@ -28,10 +28,10 @@ Every screen and modal in the app, and how they connect.
 | Instruction           | `InstructionModal`     | Several screens | Closes, not marked as seen                                   |
 | Survey                | `SurveyModal`          | Recording count | Closes                                                       |
 | Secret                | `SecretModal`          | About           | Closes                                                       |
-| Consent               | `ASAOnboarding`        | Task list       | Same as Refuse: goes to Home                                 |
-| Background form       | `ASAOnboarding`        | Task list       | Returns to the consent sheet, blocked while sending          |
+| Consent               | `ConsentModal`         | Task list       | Same as Refuse: goes to Home                                 |
+| Background form       | `BackgroundFormModal`  | Task list       | Returns to the consent sheet, blocked while sending          |
 | Task loading          | `TaskSendingModal`     | Task            | Blocked until an error                                       |
-| Overall feedback      | `ModalScreen.Attach`   | Task list       | Closes, counts as declining                                  |
+| Overall feedback      | `FeedbackModal`        | Task list       | Closes, counts as declining                                  |
 | Results info          | `ModalScreen.Attach`   | Results         | Closes                                                       |
 | Results dimension     | `ModalScreen.Attach`   | Results         | Closes                                                       |
 | Results feedback      | `ModalScreen.Attach`   | Results         | Closes                                                       |
@@ -39,7 +39,7 @@ Every screen and modal in the app, and how they connect.
 | Profile loading       | `ProfileLoadingModal`  | Profile         | Blocked until an error                                       |
 | Profile settings      | `ProfileSettingsModal` | Profile         | Closes                                                       |
 | Delete confirmation   | `ProfileDeleteModal`   | Settings        | Closes, blocked while deleting. After deleting, goes to Home |
-| Profile feedback      | `ModalScreen.Attach`   | Profile         | Closes                                                       |
+| Profile feedback      | `FeedbackModal`        | Profile         | Closes                                                       |
 
 Freestyle, Flashcards, the task list, Progress and Phoneme each open their own instruction.
 Home opens the what's-new modal when `APP_VERSION` is higher than the version saved in
@@ -187,7 +187,7 @@ place. Opening the profile again, or selecting its tab, tries again.
 | New Task                        | `PopTo<ASATaskListScreen>()`                          |
 | Back on results                 | `HandleBack` calls `PopTo<ASATaskListScreen>()`       |
 | Profile request succeeds        | `Back()` closes the loading modal, then `ShowProfile` |
-| Profile not available closes    | `SelectTab(Get<HomeScreen>())`                        |
+| Profile not available closes    | `GoHome()`                                            |
 | Profile not available, Continue | `SelectTab(Get<ASATaskListScreen>())`                 |
-| Account deleted                 | `SelectTab(Get<HomeScreen>())`                        |
+| Account deleted                 | `GoHome()`                                            |
 | Survey due                      | `Open<SurveyModal>()`                                 |

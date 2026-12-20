@@ -20,6 +20,12 @@ namespace SaySuomi.Storage
         private const string AssessmentIdKey = "AssessmentId";
         private const string TasksSentKey = "TasksSent";
 
+        private const string OverallFeedbackAskedAtKey = "pref_overall_feedback_asked_at";
+
+        // Enough for a learner to have tried every task and repeated some, so they have something
+        // to say. Asking less often would miss most learners, because few send many more.
+        private const int TasksBetweenOverallFeedback = 10;
+
         // Only older versions of the app wrote these.
         private const string OldFeedbackSentKey = "OverallFeedbackSent";
         private const string OldSecretVerifiedKey = "ASASecretVerified";
@@ -36,6 +42,21 @@ namespace SaySuomi.Storage
 
         /// <summary>How many recordings the server has accepted.</summary>
         public static int TasksSent => PlayerPrefs.GetInt(TasksSentKey);
+
+        /// <summary>
+        /// True once the user has given consent and the server has confirmed their background form,
+        /// so they have an account.
+        /// </summary>
+        public static bool IsOnboarded =>
+            ConsentGiven == 1 && PlayerPrefs.GetInt(BackgroundCompletedKey) == 1;
+
+        /// <summary>
+        /// True once enough tasks have been sent since the user was last asked about the app. It
+        /// stays true until they are asked, so it does not matter when it is checked.
+        /// </summary>
+        public static bool IsOverallFeedbackDue =>
+            TasksSent - PlayerPrefs.GetInt(OverallFeedbackAskedAtKey)
+            >= TasksBetweenOverallFeedback;
 
         internal static string AppVersion => PlayerPrefs.GetString(AppVersionKey);
 
@@ -60,6 +81,13 @@ namespace SaySuomi.Storage
             PlayerPrefs.Save();
         }
 
+        /// <summary>Records that the server has confirmed the user.</summary>
+        internal static void MarkOnboarded()
+        {
+            PlayerPrefs.SetInt(BackgroundCompletedKey, 1);
+            PlayerPrefs.Save();
+        }
+
         /// <summary>
         /// Removes the user from this device, so onboarding starts again. Data from the rest of the
         /// app, such as flashcard progress, is kept.
@@ -77,7 +105,7 @@ namespace SaySuomi.Storage
             PlayerPrefs.DeleteKey(BackgroundTimestampKey);
             PlayerPrefs.DeleteKey(AssessmentIdKey);
             PlayerPrefs.DeleteKey(TasksSentKey);
-            PlayerPrefs.DeleteKey(Const.PREF_OVERALL_FEEDBACK_ASKED_AT);
+            PlayerPrefs.DeleteKey(OverallFeedbackAskedAtKey);
             PlayerPrefs.DeleteKey(OldFeedbackSentKey);
             PlayerPrefs.DeleteKey(OldSecretVerifiedKey);
             PlayerPrefs.Save();
@@ -110,6 +138,16 @@ namespace SaySuomi.Storage
         internal static void CountTask()
         {
             PlayerPrefs.SetInt(TasksSentKey, TasksSent + 1);
+            PlayerPrefs.Save();
+        }
+
+        /// <summary>
+        /// Restarts the count to the next <see cref="IsOverallFeedbackDue"/>, whether or not the
+        /// user answered.
+        /// </summary>
+        internal static void MarkOverallFeedbackAsked()
+        {
+            PlayerPrefs.SetInt(OverallFeedbackAskedAtKey, TasksSent);
             PlayerPrefs.Save();
         }
     }

@@ -1,4 +1,3 @@
-using System.Linq;
 using SaySuomi.Managers;
 using SaySuomi.Navigation;
 using SaySuomi.Networking;
@@ -124,7 +123,7 @@ namespace SaySuomi.Modals
         private void OpenResults()
         {
             // Read first, because going back clears the question.
-            Toggle rating = selfRatingQuestion.Ratings.ActiveToggles().FirstOrDefault();
+            int? rating = selfRatingQuestion.SelectedRating;
             string comment = selfRatingQuestion.Comment.text;
 
             Navigator navigator = Navigator.GetManager();
@@ -132,11 +131,8 @@ namespace SaySuomi.Modals
             navigator.Back();
             navigator.Push<ASAResultsScreen>();
 
-            // Skipped by the sender if the server already has exactly this answer.
-            if (rating != null)
-            {
-                selfRatingSender.Send(rating.GetComponent<OptionValue>().value, comment);
-            }
+            // Skipped by the sender without a rating, or if the server already has this answer.
+            selfRatingSender.Send(rating, comment);
         }
     }
 }

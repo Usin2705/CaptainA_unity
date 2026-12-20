@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using SaySuomi.Modals;
 using SaySuomi.Storage;
 using TMPro;
 using UnityEngine;
@@ -34,7 +35,7 @@ namespace SaySuomi.Managers
         // assessment id belongs in the key: the same emoji on the next recording is a new
         // answer, not a repeat of this one.
         private int sentAssessmentId = -1;
-        private string sentGrade;
+        private int? sentRating;
         private string sentComment;
 
         // One request at a time. A learner trying three emoji in quick succession would
@@ -42,7 +43,7 @@ namespace SaySuomi.Managers
         // last rather than whichever emoji they settled on.
         private bool inFlight;
         private bool hasQueued;
-        private string queuedGrade;
+        private int queuedRating;
         private string queuedComment;
 
         public FeedbackAutoSend(MonoBehaviour host, string feedbackType)
@@ -84,7 +85,7 @@ namespace SaySuomi.Managers
                     if (isOn)
                     {
                         Send(
-                            chosen.GetComponent<OptionValue>().value,
+                            chosen.GetComponent<RatingOption>().Value,
                             readComment == null ? "" : readComment()
                         );
                     }
@@ -122,7 +123,7 @@ namespace SaySuomi.Managers
 
                 if (chosen != null)
                 {
-                    Send(chosen.GetComponent<OptionValue>().value, comment);
+                    Send(chosen.GetComponent<RatingOption>().Value, comment);
                 }
             });
         }
@@ -132,10 +133,10 @@ namespace SaySuomi.Managers
         /// screen's own button, which is therefore free of charge when nothing has changed
         /// since the tap.
         /// </summary>
-        /// <param name="grade">The toggle's OptionValue - its last character is the 1-5 value.</param>
-        public void Send(string grade, string comment)
+        /// <param name="selectedRating">From 1 to 5, or null to send nothing.</param>
+        public void Send(int? selectedRating, string comment)
         {
-            if (string.IsNullOrEmpty(grade))
+            if (selectedRating is not int rating)
             {
                 return;
             }
@@ -153,7 +154,7 @@ namespace SaySuomi.Managers
             }
 
             bool alreadySent =
-                assessmentId == sentAssessmentId && grade == sentGrade && comment == sentComment;
+                assessmentId == sentAssessmentId && rating == sentRating && comment == sentComment;
 
             if (alreadySent)
             {
@@ -164,16 +165,16 @@ namespace SaySuomi.Managers
             {
                 // Keep only the latest: intermediate emoji on the way to the one they settle
                 // on are not answers anybody needs.
-                queuedGrade = grade;
+                queuedRating = rating;
                 queuedComment = comment;
                 hasQueued = true;
                 return;
             }
 
-            Post(assessmentId, grade, comment);
+            Post(assessmentId, rating, comment);
         }
 
-        private void Post(int assessmentId, string grade, string comment)
+        private void Post(int assessmentId, int rating, string comment)
         {
             inFlight = true;
 
@@ -182,7 +183,7 @@ namespace SaySuomi.Managers
                     .GetManager()
                     .SendFeedback(
                         feedbackType,
-                        grade,
+                        rating,
                         comment,
                         stored =>
                         {
@@ -194,14 +195,14 @@ namespace SaySuomi.Managers
                             if (stored)
                             {
                                 sentAssessmentId = assessmentId;
-                                sentGrade = grade;
+                                sentRating = rating;
                                 sentComment = comment;
                             }
 
                             if (hasQueued)
                             {
                                 hasQueued = false;
-                                Send(queuedGrade, queuedComment);
+                                Send(queuedRating, queuedComment);
                             }
                         }
                     )

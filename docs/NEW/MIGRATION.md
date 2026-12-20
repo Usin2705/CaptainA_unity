@@ -41,8 +41,12 @@ These apply on top of the [Coding Standards](CODING_STANDARDS.md), until cutover
   new script cannot pick up an old class such as `NetworkManager` by accident. Do not import
   `SaySuomi.Legacy` in a new script, because the names it shares with `SaySuomi.Managers` would
   become ambiguous.
-- **Old classes that stay global:** the classes the new scripts still use, such as `Const`, `SaveData`
-  and `Secret`, are not in `SaySuomi.Legacy`. Moving them would mean importing it in the new scripts.
+- **Old classes that stay global:** the classes both UIs use, such as `SaveData`, `TextUtils` and
+  `Secret`, have no namespace. Giving them one would mean changing the old scripts, so it waits until
+  those are deleted.
+- **Two copies of `Const`:** the new scripts use `SaySuomi.Utils.Const`, and the old ones use
+  `SaySuomi.Legacy.Const`. The global classes above use the new one, so a change to a value that they
+  read reaches both UIs.
 - **User behaviour events:** these scripts are in `SaySuomi.UserBehaviour`, and their JSON writer is
   in `SaySuomi.Utils`, not `SaySuomi.Legacy`, because the new screens will use them.
 - **Formatting:** run CSharpier from the folder that was changed, not the repository root, so the
@@ -253,7 +257,8 @@ This happens only on explicit go-ahead:
 3. Delete `MainScene`, `Assets/Scripts/Legacy/` and `Assets/Prefabs/Legacy/`. The new UI uses nothing
    in them. Delete `Assets/Resources/ScriptableObjects/Words/` too, because its assets need `SOword`
    and no script loads them. Remove
-   `Const.FLASH_CARD_DICT` at the same time, because only `CardDeckPanel` still uses it.
+   `Const.FLASH_CARD_DICT` at the same time, because only the old copy of `Const` needs it. Then give
+   the classes that are still global a namespace.
 4. Merge `docs/NEW/` with `docs/`, including replacing `docs/USER_BEHAVIOUR.md` with its
    updated copy.
 5. Update this file.

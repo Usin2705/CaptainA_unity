@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using SaySuomi.CoreTypes;
 using SaySuomi.Diagnostics;
+using SaySuomi.Utils;
 using UnityEngine;
 
 public static class TextUtils
