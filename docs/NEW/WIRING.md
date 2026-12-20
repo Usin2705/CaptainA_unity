@@ -128,7 +128,7 @@ ExampleModal   An instance of ModalCard
 └── Actions    Buttons, side by side. Removed from popups without any.
 ```
 
-The card grows with its content, so do not give a popup a height. `AdvancedBackgroundModal` is the
+The card grows with its content, so do not give a popup a height. `ASABackgroundModal` is the
 exception: it has a fixed height, and its form scrolls.
 
 ### Text and colours
