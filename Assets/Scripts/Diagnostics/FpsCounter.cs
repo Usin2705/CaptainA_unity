@@ -1,3 +1,6 @@
+// Left out of release builds entirely, rather than switched off at launch.
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -5,13 +8,15 @@ namespace SaySuomi.Diagnostics
 {
     /// <summary>
     /// Shows the frame rate and the slowest frame in the top right corner, in the Editor and in
-    /// development builds only, so release builds never show it.
+    /// development builds only. Release builds do not contain this class.
     /// </summary>
     public sealed class FpsCounter : MonoBehaviour
     {
         private const float RefreshSeconds = 0.5f;
         private const int FontSize = 26;
         private const float Margin = 12f;
+        private const string MonospacedFont = "RobotoMono-Regular";
+        private const string BuiltInFont = "LegacyRuntime.ttf";
 
         // The same as the main canvas, so the text is the same size relative to the app.
         private static readonly Vector2 ReferenceResolution = new Vector2(900, 1600);
@@ -39,7 +44,7 @@ namespace SaySuomi.Diagnostics
             labelObject.transform.SetParent(transform, false);
 
             label = labelObject.AddComponent<Text>();
-            label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            label.font = FindFont();
             label.fontSize = FontSize;
             label.fontStyle = FontStyle.Bold;
             label.color = Color.white;
@@ -83,14 +88,28 @@ namespace SaySuomi.Diagnostics
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void CreateInDevelopment()
         {
-            if (!Debug.isDebugBuild)
-            {
-                return;
-            }
-
             var host = new GameObject(nameof(FpsCounter));
             DontDestroyOnLoad(host);
             host.AddComponent<FpsCounter>();
+        }
+
+        /// <summary>
+        /// The monospaced font, so the numbers keep their width, or the built-in font if it is not
+        /// loaded.
+        /// </summary>
+        private static Font FindFont()
+        {
+            // Only looks at fonts the scene has already loaded. Putting the font in a Resources
+            // folder would load it by name, but also add it to release builds.
+            foreach (Font font in Resources.FindObjectsOfTypeAll<Font>())
+            {
+                if (font.name == MonospacedFont)
+                {
+                    return font;
+                }
+            }
+
+            return Resources.GetBuiltinResource<Font>(BuiltInFont);
         }
 
         /// <summary>Keeps the text clear of the notch and the rounded corners.</summary>
@@ -113,3 +132,4 @@ namespace SaySuomi.Diagnostics
         }
     }
 }
+#endif
