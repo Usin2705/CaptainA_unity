@@ -19,6 +19,9 @@ namespace SaySuomi.Screens
             "db69d3d55aef5df5fa3b2c531d1f5502"
         );
 
+        [SerializeField]
+        private Button backButton;
+
         [Header("Results: Scores")]
         [SerializeField]
         private FeedbackRow proficiencyScore;
@@ -192,6 +195,7 @@ namespace SaySuomi.Screens
 
             Navigator navigator = Navigator.GetManager();
 
+            ButtonWiring.Replace(backButton, () => navigator.Back());
             ButtonWiring.Replace(newTaskButton, () => navigator.PopTo<ASATaskListScreen>());
             for (int i = 0; i < scoreInfoButtons.Length; i++)
             {

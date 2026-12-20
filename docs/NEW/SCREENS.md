@@ -19,7 +19,7 @@ Every screen and modal in the app, and how they connect.
 | `ASAResultsScreen`       | Screen   | ASA feedback for a task            |
 | `ScoreDetailScreen`      | Overlay  | Per-word pronunciation detail      |
 | `PhonemeScreen`          | Overlay  | Explanation of one phoneme         |
-| `InfoScreen`             | Overlay  | About the app                      |
+| `AboutScreen`            | Overlay  | About the app                      |
 
 ## Modals
 
@@ -27,7 +27,7 @@ Every screen and modal in the app, and how they connect.
 | --------------------- | -------------------- | --------------- | ------------------------------------------------------------ |
 | Instruction           | `InstructionModal`   | Several screens | Closes, not marked as seen                                   |
 | Survey                | `SurveyModal`        | Recording count | Closes                                                       |
-| Secret                | `SecretModal`        | Info            | Closes                                                       |
+| Secret                | `SecretModal`        | About           | Closes                                                       |
 | Consent               | `ASAOnboarding`      | Task list       | Same as Refuse: goes to Home                                 |
 | Background form       | `ASAOnboarding`      | Task list       | Returns to the consent sheet, blocked while sending          |
 | Task loading          | `TaskSendingModal`   | Task            | Blocked until an error                                       |
@@ -59,6 +59,7 @@ flowchart TD
     launch(["App launch"]) --> home["Home"]
     home -- "ASA button" --> asa[["ASA flow, see below"]]
     home -- "Profile button" --> profile[["Profile, see below"]]
+    home -- "About SaySuomi button, always last" --> about["About (overlay)"]
     advanced(["Advanced tab"]) --> asa
     profiletab(["Profile tab"]) --> profile
 
@@ -81,8 +82,7 @@ flowchart TD
 
     detail -- "Explain button" --> phoneme["Phoneme (overlay)"]
     progress -- "Phoneme row" --> phoneme
-    progress -- "Info button" --> info["Info (overlay)"]
-    info -. "Secret button, off in the scene" .-> secret["Secret (modal)"]
+    about -. "Secret button, off in the scene" .-> secret["Secret (modal)"]
 ```
 
 Home's Freestyle, Flashcards and Number game buttons open the same screens over the Practice tab,

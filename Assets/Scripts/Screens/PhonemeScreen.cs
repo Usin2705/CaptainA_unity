@@ -32,7 +32,7 @@ namespace SaySuomi.Screens
 
         [Header("Buttons")]
         [SerializeField]
-        private Button backButton;
+        private Button closeButton;
 
         [Tooltip("Opens the phoneme's video link.")]
         [SerializeField]
@@ -48,7 +48,7 @@ namespace SaySuomi.Screens
         {
             mouthAnimation = GetComponent<Animation>();
 
-            ButtonWiring.Replace(backButton, () => Navigator.GetManager().Back());
+            ButtonWiring.Replace(closeButton, () => Navigator.GetManager().Back());
             ButtonWiring.Replace(videoButton, OnVideoButtonClick);
         }
 

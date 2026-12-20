@@ -5,10 +5,10 @@ using UnityEngine.UI;
 
 namespace SaySuomi.Screens
 {
-    public class InfoScreen : AppScreen
+    public class AboutScreen : AppScreen
     {
         [SerializeField]
-        private Button backButton;
+        private Button closeButton;
 
         [Tooltip("Opens the secret code modal.")]
         [SerializeField]
@@ -18,7 +18,7 @@ namespace SaySuomi.Screens
 
         protected override void Bind()
         {
-            ButtonWiring.Replace(backButton, () => Navigator.GetManager().Back());
+            ButtonWiring.Replace(closeButton, () => Navigator.GetManager().Back());
             ButtonWiring.Replace(secretButton, () => Navigator.GetManager().Open<SecretModal>());
         }
     }

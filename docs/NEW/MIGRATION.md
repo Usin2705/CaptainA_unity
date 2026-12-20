@@ -172,7 +172,7 @@ what the real one sends:
 | `ASAProfilePanel`             | `ASAProfileScreen`        | Tab root |
 | `DetailScorePanel`            | `ScoreDetailScreen`       | Overlay  |
 | `PhonemePanel`                | `PhonemeScreen`           | Overlay  |
-| `InfoPanel`                   | `InfoScreen`              | Overlay  |
+| `InfoPanel`                   | `AboutScreen`             | Overlay  |
 | `SurveyPopUpPanel`            | `SurveyModal`             | Modal    |
 | `SecretPopUpPanel`            | `SecretModal`             | Modal    |
 | `PopUpManager` + `PopUpPanel` | `InstructionModal`        | Modal    |

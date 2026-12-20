@@ -73,7 +73,7 @@ Canvas
 ├── Tabs       HomeScreen, PracticeScreen, ASATaskListScreen, ASAProfileScreen
 ├── Screens    FreestyleScreen, FlashcardsScreen, FlashcardSessionScreen, NumberGameScreen,
 │              ASATaskScreen, ASAResultsScreen, ProgressScreen
-├── Overlays   ScoreDetailScreen, PhonemeScreen, InfoScreen
+├── Overlays   ScoreDetailScreen, PhonemeScreen, AboutScreen
 ├── Modals     ModalDim, then every popup
 └── TabBar     Home, Practice, Advanced, Profile
 ```
@@ -105,7 +105,8 @@ prefab reaches every screen:
 | `SecondaryButton` | `Buttons`    | Any other action                                                 |
 | `DangerButton`    | `Buttons`    | Deleting something                                               |
 | `TaskButton`      | `Buttons`    | A wide button in a list, such as the ASA tasks                   |
-| `BackButton`      | `Buttons`    | The round back arrow                                             |
+| `BackButton`      | `Buttons`    | The round back arrow, top-left on a `Screen` layer entry         |
+| `CloseButton`     | `Buttons`    | The round X, top-right on an overlay. A variant of `BackButton`. |
 | `TopPanel`        | `Navigation` | The coloured top of a screen. Only its title and colours change. |
 | `ModalCard`       | `Modals`     | Every popup. See [Popup structure](#popup-structure).            |
 | `OptionRow`       | `Modals`     | One answer in a form. It grows when its text wraps.              |
@@ -193,14 +194,14 @@ taller than that. The screens that use `TopPanel` do not need this.
            private TextMeshProUGUI titleText;
 
            [SerializeField]
-           private Button backButton;
+           private Button closeButton;
 
            // Omit this for the default Screen layer.
            public override ScreenLayer Layer => ScreenLayer.Overlay;
 
            protected override void Bind()
            {
-               ButtonWiring.Replace(backButton, () => Navigator.GetManager().Back());
+               ButtonWiring.Replace(closeButton, () => Navigator.GetManager().Back());
            }
 
            public void Show(string title)

@@ -19,6 +19,9 @@ namespace SaySuomi.Screens
     /// </summary>
     public class FlashcardsScreen : AppScreen
     {
+        [SerializeField]
+        private Button backButton;
+
         private List<FlashcardDeck> decks = new List<FlashcardDeck>();
 
         private FlashcardDeck secretDeck;
@@ -28,6 +31,8 @@ namespace SaySuomi.Screens
 
         protected override void Bind()
         {
+            ButtonWiring.Replace(backButton, () => Navigator.GetManager().Back());
+
             decks.AddRange(GetComponentsInChildren<FlashcardDeck>(true));
             secretDeck = decks.Find(deck => deck.IsSecret);
 

@@ -41,7 +41,7 @@ every layer, so it is never covered: see [Tabs](#tabs).
 | Layer     | Examples                     | The screen below                                  |
 | --------- | ---------------------------- | ------------------------------------------------- |
 | `Screen`  | Task list, flashcard session | Hidden, and refreshed by its `OnEnable` on return |
-| `Overlay` | Score detail, phoneme, info  | Stays active, so its state stays in place         |
+| `Overlay` | Score detail, phoneme, about | Stays active, so its state stays in place         |
 | Modal     | Survey, consent, loading     | Stays active, behind the shared dim               |
 
 Screens are hidden with `SetActive`, not by disabling their Canvas. They rely on
@@ -171,7 +171,10 @@ task it covers.
 
 `Application.Quit` does nothing in the Editor, so exiting has to be tested on a device.
 
-iPhones have no back key, so every screen needs a visible way back. A screen with no back
+iPhones have no back key, so every screen needs a visible way back: a back arrow on the left, or on
+an overlay an X on the right, because it closes over a screen that stayed open. Both call `Back`.
+
+A screen with no back
 control of its own overrides `ShowsBackButton` to return true. At launch, `Navigator` adds a copy
 of the task screen's back button to the top-left of its header, which calls `Back`, and moves it
 below a tall status bar. The flashcard session and NumberGame use this.

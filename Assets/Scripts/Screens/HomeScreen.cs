@@ -25,6 +25,12 @@ namespace SaySuomi.Screens
         [SerializeField]
         private Button numberGameButton;
 
+        [Tooltip(
+            "Opens the About screen. Keep this last on the screen, below any feature added later."
+        )]
+        [SerializeField]
+        private Button aboutButton;
+
         public override bool IsTabRoot => true;
 
         protected override void Bind()
@@ -37,6 +43,7 @@ namespace SaySuomi.Screens
                 numberGameButton,
                 () => OpenInPractice<NumberGameScreen>().SetTaskType(NGTaskType.EASY)
             );
+            ButtonWiring.Replace(aboutButton, () => Navigator.GetManager().Push<AboutScreen>());
         }
 
         private void OnEnable()

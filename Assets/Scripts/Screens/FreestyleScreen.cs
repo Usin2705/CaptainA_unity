@@ -12,6 +12,9 @@ namespace SaySuomi.Screens
     {
         private const float WaitIconDegreesPerSecond = -22.5f;
 
+        [SerializeField]
+        private Button backButton;
+
         [Header("Top Panel")]
         [Tooltip("Shown until the learner focuses the text input.")]
         [SerializeField]
@@ -123,6 +126,7 @@ namespace SaySuomi.Screens
 
             // This is not working, as it trigger even when the text is unfocused
             // inputText.onEndEdit.AddListener(delegate { OnInputTextFinish(inputText); });
+            ButtonWiring.Replace(backButton, () => Navigator.GetManager().Back());
             startButton.onClick.AddListener(OnStartButtonClick);
             stopButton.onClick.AddListener(OnStopRecordButtonClick);
             recordButtonGO.GetComponent<Button>().onClick.AddListener(OnRecordButtonClick);
