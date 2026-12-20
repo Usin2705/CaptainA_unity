@@ -1,12 +1,12 @@
 using System;
 using SaySuomi.Managers;
+using SaySuomi.Modals;
 using SaySuomi.Navigation;
 using SaySuomi.Networking;
-using SaySuomi.Screens;
 using SaySuomi.Storage;
 using UnityEngine;
 
-namespace SaySuomi.Modals
+namespace SaySuomi.Screens
 {
     /// <summary>
     /// Leads a learner through <see cref="ConsentModal"/> and <see cref="BackgroundFormModal"/>,
