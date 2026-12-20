@@ -1,4 +1,5 @@
 using System;
+using SaySuomi.Diagnostics;
 using SaySuomi.UserBehaviour;
 using UnityEngine;
 
@@ -78,7 +79,7 @@ namespace SaySuomi.Storage
             PlayerPrefs.DeleteKey(OldSecretVerifiedKey);
             PlayerPrefs.Save();
 
-            Debug.Log("Local ASA user data cleared.");
+            Log.Info(nameof(ASAUser), "Local ASA user data cleared.");
         }
 
         /// <summary>
@@ -99,7 +100,7 @@ namespace SaySuomi.Storage
             PlayerPrefs.SetString(GuidKey, System.Guid.NewGuid().ToString());
             PlayerPrefs.Save();
 
-            Debug.LogWarning("Onboarding: created a new guid " + Guid);
+            Log.Info("Onboarding", "Created a new guid " + Guid);
         }
 
         /// <summary>Counts a recording the server has accepted.</summary>

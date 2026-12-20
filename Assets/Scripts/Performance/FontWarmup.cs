@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using SaySuomi.Diagnostics;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Localization;
@@ -179,8 +180,9 @@ namespace SaySuomi.Performance
             if (Debug.isDebugBuild)
             {
                 string language = locale != null ? locale.Identifier.Code : "no language";
-                Debug.Log(
-                    $"FontWarmup: {text.Length} characters in {fonts.Count} fonts "
+                Log.Info(
+                    nameof(FontWarmup),
+                    $"{text.Length} characters in {fonts.Count} fonts "
                         + $"for {language}, {timer.ElapsedMilliseconds} ms."
                 );
             }

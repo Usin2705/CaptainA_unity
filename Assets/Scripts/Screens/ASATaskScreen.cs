@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Linq;
 using System.Runtime.Serialization.Formatters;
+using SaySuomi.Diagnostics;
 using SaySuomi.Managers;
 using SaySuomi.Modals;
 using SaySuomi.Navigation;
@@ -316,7 +317,10 @@ namespace SaySuomi.Screens
                         // No microphone - permission refused, or another app holds the device.
                         // Put the panel back rather than counting down against a recording
                         // that is not happening and then offering the silence for replay.
-                        Debug.LogError("Recording did not start; returning to the record button.");
+                        Log.Error(
+                            nameof(ASATaskScreen),
+                            "Recording did not start; returning to the record button."
+                        );
                         AbandonRecording();
                     }
                 );

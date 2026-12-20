@@ -1,5 +1,6 @@
 using System.IO;
 using System.Linq;
+using SaySuomi.Diagnostics;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
@@ -87,7 +88,8 @@ static class BuildAndroidBundle
         BuildSummary summary = report.summary;
         if (summary.result == BuildResult.Succeeded)
         {
-            Debug.Log(
+            Log.Info(
+                nameof(BuildAndroidBundle),
                 $"Android build succeeded: {path} ({summary.totalSize / (1024f * 1024f):F1} MB, {summary.totalTime:mm\\:ss})"
             );
             EditorUtility.RevealInFinder(path);

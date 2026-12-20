@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using SaySuomi.Diagnostics;
 using SaySuomi.Managers;
 using SaySuomi.Modals;
 using SaySuomi.Navigation;
@@ -301,7 +302,7 @@ namespace SaySuomi.Screens
             Sprite newSprite = Resources.Load<Sprite>(
                 Const.ILLUSTRATIONS_PATH + currentCard.illustration.ToLower()
             );
-            Debug.Log("Illustration: " + currentCard.illustration);
+            Log.Info(nameof(FlashcardSessionScreen), "Illustration: " + currentCard.illustration);
 
             if (newSprite)
             {
@@ -406,7 +407,7 @@ namespace SaySuomi.Screens
 
             if (sampleClip != null)
             {
-                //Debug.Log("Sample audio update");
+                //Log.Info(nameof(FlashcardSessionScreen), "Sample audio update");
                 sampleButtonGO.SetActive(true);
 
                 Button sampleButton = sampleButtonGO.transform.GetComponent<Button>();
@@ -431,7 +432,7 @@ namespace SaySuomi.Screens
             {
                 recordNumber = PlayerPrefs.GetInt(Const.PREF_FLASHCARD_NUMBER) + 1;
             }
-            //Debug.Log("Record number: " + recordNumber);
+            //Log.Info(nameof(FlashcardSessionScreen), "Record number: " + recordNumber);
             PlayerPrefs.SetInt(Const.PREF_FLASHCARD_NUMBER, recordNumber);
             PlayerPrefs.Save();
 
@@ -441,7 +442,7 @@ namespace SaySuomi.Screens
                 // No longer have option to refuse survey
                 if (!PlayerPrefs.HasKey(Const.PREF_SURVEY_V1_DONE))
                 {
-                    //Debug.Log("Show survey");
+                    //Log.Info(nameof(FlashcardSessionScreen), "Show survey");
                     Navigator.GetManager().Open<SurveyModal>();
                 }
             }
@@ -688,9 +689,12 @@ namespace SaySuomi.Screens
                         || uwr.result == UnityWebRequest.Result.ProtocolError
                     )
                     {
-                        Debug.LogError("Failed to reload replay audio clip");
-                        Debug.LogError(uwr.result);
-                        Debug.LogError(path);
+                        Log.Error(
+                            nameof(FlashcardSessionScreen),
+                            "Failed to reload replay audio clip"
+                        );
+                        Log.Error(nameof(FlashcardSessionScreen), uwr.result);
+                        Log.Info(nameof(FlashcardSessionScreen), path);
                         yield break;
                     }
 
@@ -699,7 +703,7 @@ namespace SaySuomi.Screens
 
                     if (dlHandler.isDone)
                     {
-                        Debug.Log("Replay audio clip is loaded");
+                        Log.Info(nameof(FlashcardSessionScreen), "Replay audio clip is loaded");
                         replayClip = dlHandler.audioClip;
                     }
                 }

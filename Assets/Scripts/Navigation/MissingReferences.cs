@@ -1,5 +1,6 @@
 using System;
 using System.Reflection;
+using SaySuomi.Diagnostics;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -29,7 +30,7 @@ namespace SaySuomi.Navigation
                 {
                     if (field.IsDefined(typeof(SerializeField), false) && IsEmpty(field, component))
                     {
-                        Debug.LogError($"{type.Name}: {field.Name} is not assigned.", component);
+                        Log.Error(type.Name, $"{field.Name} is not assigned.", component);
                     }
                 }
             }

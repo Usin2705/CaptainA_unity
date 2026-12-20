@@ -1,4 +1,5 @@
 using System.Collections;
+using SaySuomi.Diagnostics;
 using SaySuomi.Managers;
 using SaySuomi.Modals;
 using SaySuomi.Navigation;
@@ -291,7 +292,7 @@ namespace SaySuomi.Screens
 
             if (sampleClip != null)
             {
-                //Debug.Log("Sample audio update");
+                //Log.Info(nameof(FreestyleScreen), "Sample audio update");
                 sampleButtonGO.SetActive(true);
 
                 Button sampleButton = sampleButtonGO.transform.GetComponent<Button>();
@@ -401,7 +402,7 @@ namespace SaySuomi.Screens
 
         private void OnInputTextFocus(TMP_InputField inputField)
         {
-            // Debug.Log(inputField.name + " is focused.");
+            // Log.Info(nameof(FreestyleScreen), inputField.name + " is focused.");
             SetupFocusTextUI();
         }
 
@@ -423,13 +424,13 @@ namespace SaySuomi.Screens
             if (inputField.text.Length > Const.MAX_CHAR_ALLOWED)
             {
                 inputField.text = inputField.text.Substring(0, Const.MAX_CHAR_ALLOWED);
-                // Debug.Log(inputField.name + " restricted to : " + inputField.text);
+                // Log.Info(nameof(FreestyleScreen), inputField.name + " restricted to : " + inputField.text);
             }
         }
 
         private void OnInputTextUnfocus(TMP_InputField inputField)
         {
-            Debug.Log(inputField.name + " is unfocused.");
+            Log.Info(nameof(FreestyleScreen), inputField.name + " is unfocused.");
         }
 
         /// <summary>
@@ -439,28 +440,28 @@ namespace SaySuomi.Screens
         /// </summary>
         private void OnStartButtonClick()
         {
-            Debug.Log("Start button clicked to focus on EditText.");
+            Log.Info(nameof(FreestyleScreen), "Start button clicked to focus on EditText.");
             if (inputText.text.Length > 0)
             {
-                // Debug.Log(inputText.name + " text finished: " + inputText.text);
+                // Log.Info(nameof(FreestyleScreen), inputText.name + " text finished: " + inputText.text);
                 OnStartButtonClickDoneText();
             }
             else
             {
                 inputText.Select();
-                // Debug.Log(inputText.name + " text finished but there is nothing: " + inputText.text);
+                // Log.Info(nameof(FreestyleScreen), inputText.name + " text finished but there is nothing: " + inputText.text);
             }
         }
 
         private void OnStartButtonClickDoneText()
         {
-            Debug.Log("Start button clicked to finish EditText.");
+            Log.Info(nameof(FreestyleScreen), "Start button clicked to finish EditText.");
             SetUpReadAloudUI();
         }
 
         private void OnAgainButtonClick()
         {
-            Debug.Log("Again button clicked.");
+            Log.Info(nameof(FreestyleScreen), "Again button clicked.");
             SetupFocusTextUI();
 
             // Refocus on the input text
@@ -469,7 +470,7 @@ namespace SaySuomi.Screens
 
         private void OnRecordButtonClick()
         {
-            Debug.Log("Record button clicked.");
+            Log.Info(nameof(FreestyleScreen), "Record button clicked.");
 
             // Get the text from the ReadAloudText and store it in the transcript variable
             // Technically, this should be done in the OnStartButtonClickDoneText method, but it is done here
@@ -478,13 +479,13 @@ namespace SaySuomi.Screens
             // Use GetParsedText(): This returns the plain text content with all rich text formatting removed.
             // Since we are format result with richtext, this is the best method to use. (in case user record after the result is shown)
             transcript = readAloudText.GetParsedText();
-            // Debug.Log("Transcript: " + transcript);
+            // Log.Info(nameof(FreestyleScreen), "Transcript: " + transcript);
 
             // Santinize the text
             // We already did this in the OnStartButtonClickDoneText method, but it is done here
             // to ensure that the text is properly captured before the recording starts.
             transcript = TextUtils.SantinizeText(transcript).ToLower();
-            Debug.Log("Sanitized Transcript: " + transcript);
+            Log.Info(nameof(FreestyleScreen), "Sanitized Transcript: " + transcript);
 
             // Start recording
             AudioManager.GetManager().StartRecording(Const.MAX_REC_TIME);

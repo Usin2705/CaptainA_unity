@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Threading;
+using SaySuomi.Diagnostics;
 using SaySuomi.Utils;
 using UnityEngine;
 using UnityEngine.Localization;
@@ -129,7 +130,7 @@ namespace SaySuomi.UserBehaviour
             string guid = PlayerPrefs.GetString("UserGuid", "");
             if (guid.Length == 0)
             {
-                Debug.LogWarning("[UserEvents] No session started: the learner has no guid yet.");
+                Log.Warning(nameof(UserEvents), "No session started: the learner has no guid yet.");
                 return;
             }
 
@@ -360,7 +361,7 @@ namespace SaySuomi.UserBehaviour
 
             if (userEvent.Validate() is string problem)
             {
-                Debug.LogWarning($"[UserEvents] {userEvent.Name} not recorded: {problem}");
+                Log.Warning(nameof(UserEvents), $"{userEvent.Name} not recorded: {problem}");
                 return false;
             }
 
@@ -374,7 +375,7 @@ namespace SaySuomi.UserBehaviour
             string propertiesJson = properties.EndObject().ToString();
 
             // TEMP: remove after debugging.
-            // Debug.Log($"[UserEvents] {userEvent.Name} {propertiesJson} session={sessionId}");
+            // Log.Info(nameof(UserEvents), $"{userEvent.Name} {propertiesJson} session={sessionId}");
 
             outbox.Add(
                 new QueuedEvent
@@ -449,18 +450,20 @@ namespace SaySuomi.UserBehaviour
                     switch (outcome)
                     {
                         case SendOutcome.RetryLater:
-                            Debug.LogWarning($"[UserEvents] Send failed, will retry: {detail}");
+                            Log.Warning(nameof(UserEvents), $"Send failed, will retry: {detail}");
                             return;
 
                         case SendOutcome.Malformed:
-                            Debug.LogError(
-                                $"[UserEvents] Server rejected a batch as malformed; dropped. {detail}"
+                            Log.Error(
+                                nameof(UserEvents),
+                                $"Server rejected a batch as malformed; dropped. {detail}"
                             );
                             break;
 
                         case SendOutcome.Refused:
-                            Debug.LogWarning(
-                                $"[UserEvents] Server refused a batch (no consent or no user); dropped. {detail}"
+                            Log.Warning(
+                                nameof(UserEvents),
+                                $"Server refused a batch (no consent or no user); dropped. {detail}"
                             );
                             break;
                     }
@@ -476,7 +479,7 @@ namespace SaySuomi.UserBehaviour
             catch (Exception e)
             {
                 // Nothing awaits this send, so an exception would otherwise be lost.
-                Debug.LogException(e);
+                Log.Exception(e);
             }
             finally
             {

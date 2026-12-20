@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using SaySuomi.Diagnostics;
 using UnityEngine;
 #if UNITY_ANDROID
 using Unity.Notifications.Android;
@@ -65,8 +66,8 @@ namespace SaySuomi.Managers
                 ShouldAutoCancel = true,
             };
 
-            // Debug.Log("Sending notification with time: " + notification.FireTime.ToString());
-            // Debug.Log("Sending notification with time: " + notification.ToString());
+            // Log.Info(nameof(NotificationManager), "Sending notification with time: " + notification.FireTime.ToString());
+            // Log.Info(nameof(NotificationManager), "Sending notification with time: " + notification.ToString());
 
             AndroidNotificationCenter.SendNotification(notification, ChannelId);
         }
@@ -137,7 +138,7 @@ namespace SaySuomi.Managers
                 res += "\n granted :  " + req.Granted;
                 res += "\n error:  " + req.Error;
                 res += "\n deviceToken:  " + req.DeviceToken;
-                Debug.Log(res);
+                Log.Info(nameof(NotificationManager), res);
             }
         }
 

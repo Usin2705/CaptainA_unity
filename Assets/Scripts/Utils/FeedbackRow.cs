@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using SaySuomi.Diagnostics;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -48,10 +49,13 @@ public class FeedbackRow : MonoBehaviour
         Sprite loaded = Resources.Load<Sprite>(LEVEL_ICON_PATH + level);
         if (loaded == null)
         {
-            Debug.LogError(
-                $"FeedbackRow: no sprite at Resources/{LEVEL_ICON_PATH}{level}. "
+            Log.Error(
+                nameof(FeedbackRow),
+                $"A level icon is missing from Resources/{LEVEL_ICON_PATH}*. "
                     + "Check the file exists and its Sprite Mode is Single, not Multiple."
             );
+            // Info only, because the icon shows the learner's level.
+            Log.Info(nameof(FeedbackRow), $"Missing icon: {LEVEL_ICON_PATH}{level}");
         }
 
         // Cached even when null, so a missing icon logs once rather than every frame.
@@ -132,10 +136,12 @@ public class FeedbackRow : MonoBehaviour
             {
                 // A band we do not know. Worth a shout: it means the server added one and
                 // this row is about to draw the wrong thing from the number instead.
-                Debug.LogWarning(
-                    $"FeedbackRow: unrecognised CEFR label '{labelFine}'. Falling back to "
+                Log.Warning(
+                    nameof(FeedbackRow),
+                    "Unrecognised CEFR label. Falling back to "
                         + "the score, whose thresholds are the outdated pre-v1.3.0 ones."
                 );
+                Log.Info(nameof(FeedbackRow), $"Unrecognised label: '{labelFine}'");
             }
 
             if (rating < Const.CEFR_BAND_A2)

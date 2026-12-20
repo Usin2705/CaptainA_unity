@@ -1,4 +1,5 @@
 using System.Text;
+using SaySuomi.Diagnostics;
 using TMPro;
 using UnityEditor;
 using UnityEngine;
@@ -53,7 +54,7 @@ static class SwitchToMontserrat
             report.AppendLine("  " + SwitchOne(weight));
         }
         AssetDatabase.SaveAssets();
-        Debug.Log(report.ToString());
+        Log.Info(nameof(SwitchToMontserrat), report.ToString());
         EditorUtility.DisplayDialog("Switch to " + Family, report.ToString(), "OK");
     }
 

@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using SaySuomi.Diagnostics;
 using UnityEngine;
 
 namespace SaySuomi.UserBehaviour
@@ -63,9 +64,11 @@ namespace SaySuomi.UserBehaviour
             catch (Exception e)
                 when (e is IOException or UnauthorizedAccessException or ArgumentException)
             {
-                Debug.LogWarning(
-                    $"[UserEvents] Outbox could not be read; starting empty. {e.Message}"
+                Log.Warning(
+                    nameof(UserEvents),
+                    $"Outbox could not be read; starting empty. {e.GetType().Name}"
                 );
+                Log.Info(nameof(UserEvents), e.Message);
             }
 
             return new UserEventOutbox(path, new List<QueuedEvent>());
@@ -80,8 +83,9 @@ namespace SaySuomi.UserBehaviour
             {
                 int dropped = events.Count - MaxEvents;
                 events.RemoveRange(0, dropped);
-                Debug.LogWarning(
-                    $"[UserEvents] Outbox full ({MaxEvents}); dropped the {dropped} oldest event(s)."
+                Log.Warning(
+                    nameof(UserEvents),
+                    $"Outbox full ({MaxEvents}); dropped the {dropped} oldest event(s)."
                 );
             }
         }
@@ -128,7 +132,8 @@ namespace SaySuomi.UserBehaviour
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 // Still in memory. Saved again with the next event.
-                Debug.LogWarning($"[UserEvents] Outbox could not be saved. {e.Message}");
+                Log.Warning(nameof(UserEvents), $"Outbox could not be saved. {e.GetType().Name}");
+                Log.Info(nameof(UserEvents), e.Message);
             }
         }
     }

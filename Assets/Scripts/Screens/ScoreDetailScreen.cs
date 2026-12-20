@@ -113,7 +113,7 @@ namespace SaySuomi.Screens
 
             if (sampleClip != null)
             {
-                //Debug.Log("Sample audio update");
+                //Log.Info(nameof(ScoreDetailScreen), "Sample audio update");
                 sampleButtonGO.SetActive(true);
 
                 Button sampleButton = sampleButtonGO.transform.GetComponent<Button>();
@@ -293,7 +293,7 @@ namespace SaySuomi.Screens
         */
 
         {
-            // Debug.Log(value.y);
+            // Log.Info(nameof(ScoreDetailScreen), value.y);
             // Scroll down
             if (value.y < 1.0f && !isScrolledUp && value.y != 0.0f)
             {

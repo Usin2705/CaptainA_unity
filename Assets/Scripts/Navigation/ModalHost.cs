@@ -1,3 +1,4 @@
+using SaySuomi.Diagnostics;
 using SaySuomi.Transitions;
 using UnityEngine;
 
@@ -21,7 +22,7 @@ namespace SaySuomi.Navigation
             dim = FindAnyObjectByType<ModalDim>(FindObjectsInactive.Include);
             if (dim == null)
             {
-                Debug.LogError("ModalHost: no ModalDim in the scene, so modals have no dim.");
+                Log.Error(nameof(ModalHost), "No ModalDim in the scene, so modals have no dim.");
             }
         }
 

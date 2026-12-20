@@ -3,6 +3,7 @@
 using System.Collections.Generic;
 using System.Text;
 using System.Threading;
+using SaySuomi.Diagnostics;
 using SaySuomi.Utils;
 using UnityEngine;
 using UnityEngine.Networking;
@@ -32,7 +33,7 @@ namespace SaySuomi.UserBehaviour
         const int TimeoutSeconds = 20;
 
         /// <summary>Posts the batch as JSON.</summary>
-        /// <returns>The outcome, plus status and body for logging.</returns>
+        /// <returns>The outcome, plus the status and error for logging.</returns>
         public static async Awaitable<(SendOutcome Outcome, string Detail)> SendAsync(
             string url,
             List<QueuedEvent> batch,
@@ -56,9 +57,14 @@ namespace SaySuomi.UserBehaviour
 
             cancellationToken.ThrowIfCancellationRequested();
 
-            string detail =
-                $"{request.responseCode} {request.error} {request.downloadHandler.text}";
-            return (Classify(request), detail);
+            SendOutcome outcome = Classify(request);
+            if (outcome != SendOutcome.Delivered)
+            {
+                // Info only, because the body can repeat what was sent, such as the guid.
+                Log.Info(nameof(UserEvents), request.downloadHandler.text);
+            }
+
+            return (outcome, $"{request.responseCode} {request.error}");
         }
 
         /// <summary>

@@ -1,4 +1,5 @@
 using System.Linq;
+using SaySuomi.Diagnostics;
 using SaySuomi.Managers;
 using SaySuomi.Modals;
 using SaySuomi.Navigation;
@@ -548,10 +549,9 @@ namespace SaySuomi.Screens
                 // On off_topic this notice is the only thing separating "you scored A1" from
                 // "you answered a different question", so a missing object is worth saying
                 // out loud rather than failing silently.
-                Debug.LogWarning(
-                    "FeedbackPanel: relevance was "
-                        + (offTopic ? "off_topic" : "partial")
-                        + " but relevanceWarningGO is not assigned - the learner sees the "
+                Log.Warning(
+                    nameof(ASAResultsScreen),
+                    "relevanceWarningGO is not assigned - the learner sees the "
                         + "score with no explanation."
                 );
             }

@@ -36,6 +36,7 @@
 using System;
 using System.IO;
 using System.Text;
+using SaySuomi.Diagnostics;
 using UnityEngine;
 
 // TODO: probably some memory leaks start to show up here
@@ -63,7 +64,7 @@ public static class SavWav
         {
             var wav = GetWav(clip, out var length, trim);
             writer.Write(wav, 0, (int)length);
-            Debug.Log($"wav save file path: {filepath}");
+            Log.Info(nameof(SavWav), $"Wav save file path: {filepath}");
         }
     }
 

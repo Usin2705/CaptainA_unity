@@ -18,22 +18,22 @@ ruff format .                     # Python
 The root namespace is `SaySuomi`. Each script belongs to it or to a namespace below it, named after
 the relevant area of the application:
 
-| Folder          | Namespace                | Contains                                                                          |
-| --------------- | ------------------------ | --------------------------------------------------------------------------------- |
-| `CoreTypes`     | `SaySuomi.CoreTypes`     | Types that several areas share                                                    |
-| `Navigation`    | `SaySuomi.Navigation`    | `Navigator`, the base screens and the tab bar                                     |
-| `Transitions`   | `SaySuomi.Transitions`   | Screen and modal animations, and the runner that plays them                       |
-| `Visuals`       | `SaySuomi.Visuals`       | Components that only change how something looks                                   |
-| `Screens`       | `SaySuomi.Screens`       | Screens and the classes that support them                                         |
-| `Modals`        | `SaySuomi.Modals`        | Modals                                                                            |
-| `Managers`      | `SaySuomi.Managers`      | Audio, server requests and notifications                                          |
-| `Networking`    | `SaySuomi.Networking`    | Request building, server errors, and the data sent and received                   |
-| `Storage`       | `SaySuomi.Storage`       | What the device remembers about the ASA user, deletions and the survey            |
-| `Performance`   | `SaySuomi.Performance`   | Settings that keep the app smooth in every build, such as the frame rate cap      |
-| `Diagnostics`   | `SaySuomi.Diagnostics`   | Tools that run only in the Editor and development builds, such as the FPS counter |
-| `UserBehaviour` | `SaySuomi.UserBehaviour` | The events that record how the app is used                                        |
-| `Editor`        | `SaySuomi.EditorTools`   | Tools that run only in the Unity Editor                                           |
-| `Legacy`        | `SaySuomi.Legacy`        | Scripts that only the old UI uses. Nothing new goes here.                         |
+| Folder          | Namespace                | Contains                                                                       |
+| --------------- | ------------------------ | ------------------------------------------------------------------------------ |
+| `CoreTypes`     | `SaySuomi.CoreTypes`     | Types that several areas share                                                 |
+| `Navigation`    | `SaySuomi.Navigation`    | `Navigator`, the base screens and the tab bar                                  |
+| `Transitions`   | `SaySuomi.Transitions`   | Screen and modal animations, and the runner that plays them                    |
+| `Visuals`       | `SaySuomi.Visuals`       | Components that only change how something looks                                |
+| `Screens`       | `SaySuomi.Screens`       | Screens and the classes that support them                                      |
+| `Modals`        | `SaySuomi.Modals`        | Modals                                                                         |
+| `Managers`      | `SaySuomi.Managers`      | Audio, server requests and notifications                                       |
+| `Networking`    | `SaySuomi.Networking`    | Request building, server errors, and the data sent and received                |
+| `Storage`       | `SaySuomi.Storage`       | What the device remembers about the ASA user, deletions and the survey         |
+| `Performance`   | `SaySuomi.Performance`   | Settings that keep the app smooth in every build, such as the frame rate cap   |
+| `Diagnostics`   | `SaySuomi.Diagnostics`   | `Log`, and tools that only development builds contain, such as the FPS counter |
+| `UserBehaviour` | `SaySuomi.UserBehaviour` | The events that record how the app is used                                     |
+| `Editor`        | `SaySuomi.EditorTools`   | Tools that run only in the Unity Editor                                        |
+| `Legacy`        | `SaySuomi.Legacy`        | Scripts that only the old UI uses. Nothing new goes here.                      |
 
 `SaySuomi.Editor` is avoided because that namespace would hide
 [`UnityEditor.Editor`](https://docs.unity3d.com/6000.5/Documentation/ScriptReference/Editor.html).
@@ -75,6 +75,37 @@ silently clears the assigned value:
 [SerializeField]
 private Button sendButton;
 ```
+
+## Logging
+
+Log through `Log` in `SaySuomi.Diagnostics`. The first argument is the system that logs: the class, or
+a feature that several classes share, such as `"Deletion"`. Leaving it out still logs the message, but
+gives a compiler warning.
+
+```csharp
+// [Navigator]: Back on the home tab, quitting.
+Log.Info(nameof(Navigator), "Back on the home tab, quitting.");
+```
+
+| Method                                         | Logs in                           |
+| ---------------------------------------------- | --------------------------------- |
+| `Log.Info`                                     | The Editor and development builds |
+| `Log.Warning`, `Log.Error` and `Log.Exception` | Every build                       |
+
+Release builds leave out the whole `Log.Info` call, so its arguments must not do any work the app
+needs.
+
+Never put anything about the learner in the methods that log in every build, or in the message of an
+exception. That includes the guid, transcripts, levels and results, server replies (they can repeat
+what was sent), file paths, and device names. Log those with `Log.Info`, next to a general warning:
+
+```csharp
+Log.Error("Deletion", "DELETION FAILED. It is retried at the next launch.");
+Log.Info("Deletion", "Failed for guid " + guid);
+```
+
+`Debug.Log` also works, but its messages show in release builds too, so use it only for debugging code
+that is not committed.
 
 ## Member order
 

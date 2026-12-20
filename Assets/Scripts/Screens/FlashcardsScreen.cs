@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using SaySuomi.Diagnostics;
 using SaySuomi.Modals;
 using SaySuomi.Navigation;
 using UnityEngine;
@@ -118,7 +119,7 @@ namespace SaySuomi.Screens
 
         public void StartStudyDeck(string deckFileName, int newCards, int dueCards)
         {
-            Debug.Log("Start study deck: " + deckFileName);
+            Log.Info(nameof(FlashcardsScreen), "Start study deck: " + deckFileName);
             FlashCard flashCard = SaveData.LoadFlashCard(deckFileName);
             CardQueueManager.GetQueueManager.MakeQueue(flashCard, newCards, dueCards);
 

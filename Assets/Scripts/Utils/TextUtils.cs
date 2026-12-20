@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using SaySuomi.CoreTypes;
+using SaySuomi.Diagnostics;
 using UnityEngine;
 
 public static class TextUtils
@@ -69,8 +70,10 @@ public static class TextUtils
         // Make sure that stranscript length match with scoreList Length
         if (transcript.Length != scoreList.Count)
         {
-            Debug.LogError(
-                "transcript and score didn't match: " + transcript + " vs " + scoreList.Count + " "
+            Log.Error(
+                nameof(TextUtils),
+                $"Transcript and score didn't match: {transcript.Length} characters, "
+                    + $"{scoreList.Count} scores."
             );
             return "";
         }

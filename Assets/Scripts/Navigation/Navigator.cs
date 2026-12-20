@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using SaySuomi.Diagnostics;
 using SaySuomi.Modals;
 using SaySuomi.Screens;
 using SaySuomi.Storage;
@@ -112,7 +113,7 @@ namespace SaySuomi.Navigation
                 return (T)screen;
             }
 
-            Debug.LogError($"Navigator: no {typeof(T).Name} in the scene.");
+            Log.Error(nameof(Navigator), $"No {typeof(T).Name} in the scene.");
             return null;
         }
 
@@ -144,7 +145,7 @@ namespace SaySuomi.Navigation
 
             if (stack.Contains(screen))
             {
-                Debug.LogWarning($"Navigator: {typeof(T).Name} is already open.");
+                Log.Warning(nameof(Navigator), $"{typeof(T).Name} is already open.");
                 return screen;
             }
 
@@ -154,8 +155,9 @@ namespace SaySuomi.Navigation
                 && screen.transform.IsChildOf(CurrentTab.transform)
             )
             {
-                Debug.LogError(
-                    $"Navigator: {screen.name} is inside the tab root {CurrentTab.name}. "
+                Log.Error(
+                    nameof(Navigator),
+                    $"{screen.name} is inside the tab root {CurrentTab.name}. "
                         + "Move it under Screens."
                 );
             }
@@ -249,7 +251,7 @@ namespace SaySuomi.Navigation
             int index = stack.IndexOf(screen);
             if (index < 0)
             {
-                Debug.LogWarning($"Navigator: {typeof(T).Name} is not open.");
+                Log.Warning(nameof(Navigator), $"{typeof(T).Name} is not open.");
                 return;
             }
 
@@ -346,7 +348,7 @@ namespace SaySuomi.Navigation
 
             if (stack.Contains(screen))
             {
-                Debug.LogWarning($"Navigator: {typeof(T).Name} is already open.");
+                Log.Warning(nameof(Navigator), $"{typeof(T).Name} is already open.");
                 return screen;
             }
 
@@ -455,7 +457,7 @@ namespace SaySuomi.Navigation
             }
 
             // Does nothing in the Editor, so this line is how to tell it was reached there.
-            Debug.Log("Navigator: back on the home tab, quitting.");
+            Log.Info(nameof(Navigator), "Back on the home tab, quitting.");
             Application.Quit();
         }
 
@@ -474,8 +476,12 @@ namespace SaySuomi.Navigation
                 }
                 catch (Exception exception)
                 {
-                    Debug.LogError($"Navigator: could not set up {screen.GetType().Name}.", screen);
-                    Debug.LogException(exception, screen);
+                    Log.Error(
+                        nameof(Navigator),
+                        $"Could not set up {screen.GetType().Name}.",
+                        screen
+                    );
+                    Log.Exception(exception, screen);
                 }
             }
         }
@@ -512,15 +518,17 @@ namespace SaySuomi.Navigation
 
             if (!target.IsTabRoot)
             {
-                Debug.LogError(
-                    $"Navigator: {screen.GetType().Name} redirects to {target.name}, "
+                Log.Error(
+                    nameof(Navigator),
+                    $"{screen.GetType().Name} redirects to {target.name}, "
                         + "which is not a tab root, so it opens anyway."
                 );
                 return false;
             }
 
-            Debug.Log(
-                $"Navigator: {screen.GetType().Name} cannot be used yet, "
+            Log.Info(
+                nameof(Navigator),
+                $"{screen.GetType().Name} cannot be used yet, "
                     + $"so {target.GetType().Name} shows instead."
             );
             SelectTab(target);

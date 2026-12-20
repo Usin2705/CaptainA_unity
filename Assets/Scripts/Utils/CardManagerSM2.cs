@@ -24,10 +24,10 @@ public class CardManagerSM2
         /*
         *   FlashCard info update is done in CardDeckPanel
         */
-        // Debug.Log("CardManagerSM2: " + _flashCardFileName);
+        // Log.Info(nameof(CardManagerSM2), _flashCardFileName);
         flashCardFileName = _flashCardFileName;
         flashCard = SaveData.LoadFlashCard(flashCardFileName);
-        //Debug.Log("FlashCard loaded: " + flashCard.name);
+        //Log.Info(nameof(CardManagerSM2), "FlashCard loaded: " + flashCard.name);
     }
 
     /// <summary>

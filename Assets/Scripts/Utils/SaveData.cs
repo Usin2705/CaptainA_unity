@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using SaySuomi.Diagnostics;
 using UnityEngine;
 
 //######################################## SAVE DATA ########################################
@@ -17,7 +18,7 @@ public static class SaveData
         string jsonString = JsonUtility.ToJson(jsonOjb, true);
         string filePath = Path.Combine(Application.persistentDataPath, fileName + ".json");
         System.IO.File.WriteAllText(filePath, jsonString);
-        //Debug.Log("File save as " + filePath);
+        //Log.Info(nameof(SaveData), "File save as " + filePath);
     }
 
     public static void UpdateFlashCard(string flashCardFileName)
@@ -34,9 +35,9 @@ public static class SaveData
         // Load the json file from Resources folder
         // When load the json file from Resources folder as TextAsset, the file extension should be removed
         TextAsset jsonFile = Resources.Load<TextAsset>(Const.FLASH_CARDS_PATH + flashCardFileName); // Note: Do not include the file extension
-        //Debug.Log("Json data " + jsonFile.text);
+        //Log.Info(nameof(SaveData), "Json data " + jsonFile.text);
         FlashCard flashCardRes = JsonUtility.FromJson<FlashCard>(jsonFile.text);
-        //Debug.Log("FlashCard load from Resources folder");
+        //Log.Info(nameof(SaveData), "FlashCard load from Resources folder");
 
         // Path.Combine combines strings into a file path
         // Application.StreamingAssets points to Assets/StreamingAssets in the Editor, and the StreamingAssets folder in a build
@@ -48,11 +49,11 @@ public static class SaveData
         {
             // Read the json from the file into a string
             string dataAsJson = File.ReadAllText(filePath);
-            //Debug.Log("Json data " + dataAsJson);
+            //Log.Info(nameof(SaveData), "Json data " + dataAsJson);
 
             // Pass the json to JsonUtility, and tell it to create a flashcard object from it
             FlashCard flashCardLocal = JsonUtility.FromJson<FlashCard>(dataAsJson);
-            //Debug.Log("File load from " + filePath);
+            //Log.Info(nameof(SaveData), "File load from " + filePath);
 
             // If the flashcard in local have lower version than the one in Resources folder:
             if (flashCardLocal.version < flashCardRes.version)
@@ -89,11 +90,11 @@ public static class SaveData
         // Path.Combine combines strings into a file path
         // Application.StreamingAssets points to Assets/StreamingAssets in the Editor, and the StreamingAssets folder in a build
         string filePath = Path.Combine(Application.persistentDataPath, flashCardFileName + ".json");
-        // Debug.Log("File path " + filePath);
+        // Log.Info(nameof(SaveData), "File path " + filePath);
 
         FlashCard flashCard;
 
-        // Debug.Log("File exist " + File.Exists(filePath));
+        // Log.Info(nameof(SaveData), "File exist " + File.Exists(filePath));
 
         if (File.Exists(filePath))
         {
@@ -102,11 +103,11 @@ public static class SaveData
 
             // Read the json from the file into a string
             string dataAsJson = File.ReadAllText(filePath);
-            // Debug.Log("Json data " + dataAsJson);
+            // Log.Info(nameof(SaveData), "Json data " + dataAsJson);
 
             // Pass the json to JsonUtility, and tell it to create a flashcard object from it
             flashCard = JsonUtility.FromJson<FlashCard>(dataAsJson);
-            // Debug.Log("File load from " + filePath);
+            // Log.Info(nameof(SaveData), "File load from " + filePath);
         }
         else
         {
@@ -116,9 +117,9 @@ public static class SaveData
             TextAsset jsonFile = Resources.Load<TextAsset>(
                 Const.FLASH_CARDS_PATH + flashCardFileName
             ); // Note: Do not include the file extension
-            // Debug.Log("Json data " + jsonFile.text);
+            // Log.Info(nameof(SaveData), "Json data " + jsonFile.text);
             flashCard = JsonUtility.FromJson<FlashCard>(jsonFile.text);
-            // Debug.Log("FlashCard load from Resources folder");
+            // Log.Info(nameof(SaveData), "FlashCard load from Resources folder");
         }
 
         foreach (Card card in flashCard.cards)
@@ -193,7 +194,7 @@ public static class SaveData
         // Make sure that stranscript length match with scoreList Length
         if (transcript.Length != scoreList.Count)
         {
-            Debug.LogError("Transcript and score didn't match");
+            Log.Error(nameof(SaveData), "Transcript and score didn't match");
             return;
         }
 
@@ -274,7 +275,7 @@ public static class SaveData
         byte[] bytes = texture.EncodeToPNG();
         string path = Path.Combine(Application.persistentDataPath, filename);
         File.WriteAllBytes(path, bytes);
-        Debug.Log("Saved image to " + path);
+        Log.Info(nameof(SaveData), "Saved image to " + path);
     }
 }
 

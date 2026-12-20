@@ -1,4 +1,5 @@
 using SaySuomi.CoreTypes;
+using SaySuomi.Diagnostics;
 using UnityEngine;
 
 public static class NumberGenerator
@@ -20,7 +21,7 @@ public static class NumberGenerator
                 return GenerateRankNumber();
 
             default:
-                Debug.LogWarning("Unknown TaskType passed to NumberGenerator");
+                Log.Warning(nameof(NumberGenerator), "Unknown TaskType passed to NumberGenerator");
                 return 0;
         }
     }

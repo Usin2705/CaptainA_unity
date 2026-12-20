@@ -1,6 +1,7 @@
 #nullable enable
 
 using System;
+using SaySuomi.Diagnostics;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -55,7 +56,7 @@ namespace SaySuomi.UserBehaviour
         {
             if (scrollRect == null)
             {
-                Debug.LogWarning("[UserEvents] No ScrollRect to report scroll depth for.");
+                Log.Warning(nameof(UserEvents), "No ScrollRect to report scroll depth for.");
                 return;
             }
 

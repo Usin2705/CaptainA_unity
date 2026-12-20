@@ -1,3 +1,4 @@
+using SaySuomi.Diagnostics;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -59,8 +60,9 @@ namespace SaySuomi.Navigation
                 }
                 else
                 {
-                    Debug.LogError(
-                        $"TabButton: unexpected child '{child.name}'. A tab should only have an icon (Image) and a label (TMP text) as children.",
+                    Log.Error(
+                        nameof(TabButton),
+                        $"Unexpected child '{child.name}'. A tab should only have an icon (Image) and a label (TMP text) as children.",
                         this
                     );
                 }
@@ -68,12 +70,12 @@ namespace SaySuomi.Navigation
 
             if (icon == null)
             {
-                Debug.LogError("TabButton: no icon child with an Image found.", this);
+                Log.Error(nameof(TabButton), "No icon child with an Image found.", this);
             }
 
             if (label == null)
             {
-                Debug.LogError("TabButton: no label child with a TMP text found.", this);
+                Log.Error(nameof(TabButton), "No label child with a TMP text found.", this);
             }
         }
     }

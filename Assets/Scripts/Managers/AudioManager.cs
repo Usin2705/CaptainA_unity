@@ -1,4 +1,5 @@
 using System.Collections;
+using SaySuomi.Diagnostics;
 using UnityEngine;
 using UnityEngine.Networking;
 using UnityEngine.UI;
@@ -39,7 +40,7 @@ namespace SaySuomi.Managers
             // Destroy existing AudioManager(s) to avoid duplicates
             if (audioManager != null)
             {
-                Debug.LogError("Multiple AudioManagers");
+                Log.Error(nameof(AudioManager), "Multiple AudioManagers");
                 return;
             }
             audioSource = GetComponent<AudioSource>();
@@ -100,7 +101,7 @@ namespace SaySuomi.Managers
             *   We can skip this block since we no longer require a notification sound
             */
 
-            //Debug.Log("Play record notif");
+            //Log.Info(nameof(AudioManager), "Play record notif");
             //audioSource.PlayOneShot(recordNotif, 0.5f);
             //The notification sound cause some noise in the recording
             //So we need to delay it a little
@@ -218,7 +219,8 @@ namespace SaySuomi.Managers
 
             if (audioSource.clip == null || !wasRecording || captured <= 0)
             {
-                Debug.LogWarning(
+                Log.Warning(
+                    nameof(AudioManager),
                     "Nothing was recorded - not saving. "
                         + $"clip={(audioSource.clip == null ? "null" : "present")}, "
                         + $"wasRecording={wasRecording}, capturedSamples={captured}."
@@ -258,9 +260,9 @@ namespace SaySuomi.Managers
                         || uwr.result == UnityWebRequest.Result.ProtocolError
                     )
                     {
-                        Debug.LogError("Failed to reload replay audio clip");
-                        Debug.LogError(uwr.result);
-                        Debug.LogError(path);
+                        Log.Error(nameof(AudioManager), "Failed to reload replay audio clip");
+                        Log.Error(nameof(AudioManager), uwr.result);
+                        Log.Info(nameof(AudioManager), path);
                         replayClip = null;
                         if (replayButtonGO != null)
                         {
@@ -274,7 +276,7 @@ namespace SaySuomi.Managers
 
                     if (dlHandler.isDone)
                     {
-                        Debug.Log("Replay audio clip is loaded");
+                        Log.Info(nameof(AudioManager), "Replay audio clip is loaded");
                         replayClip = dlHandler.audioClip;
                         if (replayButtonGO != null)
                         {
@@ -355,11 +357,14 @@ namespace SaySuomi.Managers
             {
                 if (Time.realtimeSinceStartup > deadline)
                 {
-                    Debug.LogError(
-                        $"Microphone '{recordingDevice}' never produced a sample within "
+                    Log.Error(
+                        nameof(AudioManager),
+                        "The microphone never produced a sample within "
                             + $"{Const.MIC_START_TIMEOUT_SECS}s - giving up rather than counting "
                             + "down against a recording that is not happening."
                     );
+                    // Info only, because a headset is often named after its owner.
+                    Log.Info(nameof(AudioManager), $"Microphone: '{recordingDevice}'");
 
                     Microphone.End(recordingDevice);
                     onStarted?.Invoke(false);
@@ -381,7 +386,8 @@ namespace SaySuomi.Managers
             // recording quietly never starting while the countdown runs.
             if (!CanRecord())
             {
-                Debug.LogError(
+                Log.Error(
+                    nameof(AudioManager),
                     "Cannot record: microphone permission not granted, or no input device. "
                         + "Asking again - the user can grant it and retry."
                 );

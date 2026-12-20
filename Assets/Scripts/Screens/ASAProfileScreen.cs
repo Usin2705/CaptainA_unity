@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using SaySuomi.Diagnostics;
 using SaySuomi.Managers;
 using SaySuomi.Modals;
 using SaySuomi.Navigation;
@@ -1068,11 +1069,11 @@ namespace SaySuomi.Screens
 
             if (level < 0)
             {
-                Debug.LogWarning(
-                    "Level change ignored: no level from the server to step from (got '"
-                        + currentLevel
-                        + "')."
+                Log.Warning(
+                    nameof(ASAProfileScreen),
+                    "Level change ignored: no level from the server to step from."
                 );
+                Log.Info(nameof(ASAProfileScreen), $"Level from the server: '{currentLevel}'");
                 return;
             }
 

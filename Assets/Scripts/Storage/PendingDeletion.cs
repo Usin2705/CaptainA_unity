@@ -1,3 +1,4 @@
+using SaySuomi.Diagnostics;
 using UnityEngine;
 
 namespace SaySuomi.Storage
@@ -43,20 +44,23 @@ namespace SaySuomi.Storage
                 PlayerPrefs.SetInt(KeyRejectionsKey, rejections);
                 PlayerPrefs.Save();
 
-                Debug.LogError(
-                    $"DELETION REJECTED for guid {guid}: the server refused SERVER_DELETE_KEY. "
+                Log.Error(
+                    "Deletion",
+                    "DELETION REJECTED: the server refused SERVER_DELETE_KEY. "
                         + "Retrying once at the next launch."
                 );
+                Log.Info("Deletion", "Rejected for guid " + guid);
                 return;
             }
 
             Clear();
 
-            Debug.LogError(
-                $"DELETION ABANDONED for guid {guid}: the server refused SERVER_DELETE_KEY twice "
-                    + "and STILL HOLDS THIS USER'S DATA. Fix the key in Secret.cs and have a "
-                    + "maintainer erase this guid by hand."
+            Log.Error(
+                "Deletion",
+                "DELETION ABANDONED: the server refused SERVER_DELETE_KEY twice and STILL HOLDS "
+                    + "THIS USER'S DATA. Fix the key in Secret.cs."
             );
+            Log.Info("Deletion", "A maintainer has to erase this guid by hand: " + guid);
         }
     }
 }

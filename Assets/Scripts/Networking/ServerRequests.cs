@@ -1,4 +1,5 @@
 using System.Text;
+using SaySuomi.Diagnostics;
 using SaySuomi.Storage;
 using SaySuomi.Utils;
 using UnityEngine;
@@ -88,7 +89,10 @@ namespace SaySuomi.Networking
             {
                 if (ASAUser.AssessmentId == ASAUser.NoAssessment)
                 {
-                    Debug.LogError($"Feedback '{feedbackType}' has no assessment to refer to.");
+                    Log.Error(
+                        nameof(ServerRequests),
+                        $"Feedback '{feedbackType}' has no assessment to refer to."
+                    );
                 }
 
                 body.Int("assessment_id", ASAUser.AssessmentId);

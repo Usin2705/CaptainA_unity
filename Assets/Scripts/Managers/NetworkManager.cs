@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using SaySuomi.Diagnostics;
 using SaySuomi.Networking;
 using SaySuomi.Storage;
 using UnityEngine;
@@ -38,7 +39,7 @@ namespace SaySuomi.Managers
         {
             if (instance != null)
             {
-                Debug.LogError("Multiple NetworkManagers");
+                Log.Error(nameof(NetworkManager), "Multiple NetworkManagers");
                 Destroy(gameObject);
                 return;
             }
@@ -77,10 +78,12 @@ namespace SaySuomi.Managers
 
                 // Never continue with a guid that is already registered, because recordings would
                 // be stored under another person. The likeliest cause is a double submit.
-                Debug.LogError(
-                    $"Onboarding: guid {ASAUser.Guid} is already registered "
+                Log.Error(
+                    "Onboarding",
+                    "The guid is already registered "
                         + $"(attempt {attempt} of {MaxCreateAttempts})."
                 );
+                Log.Info("Onboarding", "Already registered guid: " + ASAUser.Guid);
 
                 if (attempt < MaxCreateAttempts)
                 {
@@ -108,7 +111,7 @@ namespace SaySuomi.Managers
 
             if (string.IsNullOrEmpty(guid))
             {
-                Debug.LogWarning("Deletion: no guid is stored, so only local data is cleared.");
+                Log.Warning("Deletion", "No guid is stored, so only local data is cleared.");
             }
             else
             {
@@ -140,7 +143,10 @@ namespace SaySuomi.Managers
         {
             if (!CanSetLevel)
             {
-                Debug.LogWarning("Level change not sent: Secret.ASA_SET_LEVEL_URL is empty.");
+                Log.Warning(
+                    nameof(NetworkManager),
+                    "Level change not sent: Secret.ASA_SET_LEVEL_URL is empty."
+                );
                 LastError = new ServerError(Const.ASA_LEVEL_UNAVAILABLE, "ENDPOINT_NOT_CONFIGURED");
                 onDone?.Invoke(false);
                 yield break;
@@ -232,7 +238,8 @@ namespace SaySuomi.Managers
             // Scoring against the wrong task gives a believable score, so only this log shows it.
             if (result.task_id != 0 && result.task_id != taskId)
             {
-                Debug.LogError(
+                Log.Error(
+                    nameof(NetworkManager),
                     $"TASK ID MISMATCH: sent {taskId}, server scored {result.task_id}. "
                         + "Do not trust this score."
                 );
@@ -240,7 +247,11 @@ namespace SaySuomi.Managers
 
             if (result.IsOffTopic)
             {
-                Debug.LogWarning("Relevance check: off_topic - " + result.content.reason);
+                // Info only, because the reason describes what the learner said.
+                Log.Info(
+                    nameof(NetworkManager),
+                    "Relevance check: off_topic - " + result.content.reason
+                );
             }
         }
 
@@ -252,7 +263,8 @@ namespace SaySuomi.Managers
                 return;
             }
 
-            Debug.LogWarning("Retrying an unconfirmed data deletion for guid " + guid);
+            Log.Warning("Deletion", "Retrying an unconfirmed data deletion.");
+            Log.Info("Deletion", "Retrying for guid " + guid);
             StartCoroutine(DeleteOnServer(guid, null));
         }
 
@@ -272,28 +284,37 @@ namespace SaySuomi.Managers
             }
             else
             {
-                Debug.LogError(
-                    $"DELETION FAILED for guid {guid}. It is retried at the next launch."
-                );
+                Log.Error("Deletion", "DELETION FAILED. It is retried at the next launch.");
+                Log.Info("Deletion", "Failed for guid " + guid);
             }
 
             onDone?.Invoke(deleted);
         }
 
+        // The body is Info only, because it can repeat what was sent, such as the guid.
+        private static void LogReply(UnityWebRequest request)
+        {
+            string status = $"{request.url} -> {request.responseCode}";
+
+            if (request.result != UnityWebRequest.Result.Success)
+            {
+                Log.Error(nameof(NetworkManager), $"{status} | {request.error}");
+            }
+
+            Log.Info(nameof(NetworkManager), $"{status} | {request.downloadHandler.text}");
+        }
+
         // Logs an ASA server reply and returns whether it succeeded. Sets LastError if not.
         private bool CheckReply(UnityWebRequest request)
         {
-            string reply =
-                $"{request.url} -> {request.responseCode} | {request.downloadHandler.text}";
+            LogReply(request);
 
             if (request.result == UnityWebRequest.Result.Success)
             {
-                Debug.Log(reply);
                 return true;
             }
 
             LastError = ServerError.From(request);
-            Debug.LogError($"{reply} | {request.error}");
             return false;
         }
 
@@ -301,7 +322,7 @@ namespace SaySuomi.Managers
         private bool ReadPronunciation(UnityWebRequest request)
         {
             string body = request.downloadHandler.text;
-            string reply = $"{request.url} -> {request.responseCode} | {body}";
+            LogReply(request);
 
             if (request.result != UnityWebRequest.Result.Success)
             {
@@ -310,11 +331,8 @@ namespace SaySuomi.Managers
                     isOffline ? "Network error!" : "Server error!",
                     responseCode: request.responseCode
                 );
-                Debug.LogError($"{reply} | {request.error}");
                 return false;
             }
-
-            Debug.Log(reply);
 
             // Older servers with accounts report these as plain text with a success status.
             if (body is "invalid credentials" or "this account uses auth0")

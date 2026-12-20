@@ -1,4 +1,5 @@
 using System.Linq;
+using SaySuomi.Diagnostics;
 using SaySuomi.Managers;
 using SaySuomi.Modals;
 using SaySuomi.Navigation;
@@ -79,7 +80,7 @@ namespace SaySuomi.Screens
             {
                 StartTracking();
 
-                Debug.Log(PlayerPrefs.GetInt("TasksSent"));
+                Log.Info(nameof(ASATaskListScreen), PlayerPrefs.GetInt("TasksSent"));
                 // Ask general feedback if number of completed tasks so far is a multiple of 5
                 OverallFeedback();
             }

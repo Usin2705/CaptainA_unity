@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.IO;
 using SaySuomi.CoreTypes;
+using SaySuomi.Diagnostics;
 using SaySuomi.Managers;
 using SaySuomi.Navigation;
 using TMPro;
@@ -68,7 +69,7 @@ namespace SaySuomi.Screens
 
         private void OnEnable()
         {
-            Debug.Log("NumberGameScreen OnEnable()");
+            Log.Info(nameof(NumberGameScreen), "OnEnable()");
 
             // Hide the progress bar
             if (taskType == NGTaskType.EASY)
@@ -121,7 +122,7 @@ namespace SaySuomi.Screens
                 }
             );
 
-            Debug.Log("NumberGameScreen Start()");
+            Log.Info(nameof(NumberGameScreen), "Start()");
             easyToggle.isOn = true;
         }
 
@@ -163,7 +164,7 @@ namespace SaySuomi.Screens
 
             // Generate a new number
             int taskNumber = NumberGenerator.GenerateNumber(taskType);
-            // Debug.Log("Task Number: " + taskNumber);
+            // Log.Info(nameof(NumberGameScreen), "Task Number: " + taskNumber);
 
             // Get the text TMP component from the GameObject
             // The TMP is a child of the NumberLabelGO
@@ -197,7 +198,7 @@ namespace SaySuomi.Screens
 
             IEnumerator DelayPost()
             {
-                Debug.Log("number: " + number);
+                Log.Info(nameof(NumberGameScreen), "Number: " + number);
 
                 // Kept because a new number can be drawn before the server answers.
                 string postedNumber = number;
@@ -351,9 +352,9 @@ namespace SaySuomi.Screens
                         || uwr.result == UnityWebRequest.Result.ProtocolError
                     )
                     {
-                        Debug.LogError("Failed to reload replay audio clip");
-                        Debug.LogError(uwr.result);
-                        Debug.LogError(path);
+                        Log.Error(nameof(NumberGameScreen), "Failed to reload replay audio clip");
+                        Log.Error(nameof(NumberGameScreen), uwr.result);
+                        Log.Info(nameof(NumberGameScreen), path);
                         yield break;
                     }
 
@@ -362,7 +363,7 @@ namespace SaySuomi.Screens
 
                     if (dlHandler.isDone)
                     {
-                        Debug.Log("Replay audio clip is loaded");
+                        Log.Info(nameof(NumberGameScreen), "Replay audio clip is loaded");
                         replayClip = dlHandler.audioClip;
                     }
                 }
