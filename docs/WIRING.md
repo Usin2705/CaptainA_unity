@@ -101,14 +101,15 @@ and text size are changed in one place. `MainScene` uses `LanguageDropdown`, `Li
 | 44   | The prompt and the sentence in Freestyle                  |
 | 66   | Screen titles. `TopPanel` shrinks a long one, down to 44. |
 
-| Colour    | Use it for                                    |
-| --------- | --------------------------------------------- |
-| `#1A59F2` | Main buttons, links and highlighted text      |
-| `#DCE4F8` | Secondary and disabled buttons                |
-| `#212325` | Text                                          |
-| `#4A505F` | Less important text                           |
-| `#838EAA` | Placeholders and the text of disabled buttons |
-| `#C82C2C` | Errors and `DangerButton`                     |
+| Colour    | Use it for                                |
+| --------- | ----------------------------------------- |
+| `#1A59F2` | Main buttons, links and highlighted text  |
+| `#DCE4F8` | Secondary and disabled buttons            |
+| `#212325` | Text                                      |
+| `#4A505F` | Less important text and placeholders      |
+| `#838EAA` | The text of disabled buttons              |
+| `#F7F5F5` | Screens, and text fields on a white modal |
+| `#C82C2C` | Errors and `DangerButton`                 |
 
 ### Status bar
 
