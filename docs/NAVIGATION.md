@@ -28,7 +28,7 @@ below are in `SaySuomi.Navigation`, apart from `LoadingModal` in `SaySuomi.Modal
 | `TabBar`            | Tab buttons and icons. Follows `TabChanged`.                                    |
 | `ButtonWiring`      | Connects buttons in code and switches off their Inspector entries.              |
 | `DisabledLabelTint` | Recolours a button's label while the button is disabled.                        |
-| `EdgeFade`          | Fades out the bottom edge of a scroll view.                                     |
+| `EdgeFade`          | Fades out the top or bottom edge of a scroll view.                              |
 | `ScreenBackButton`  | Adds a back button to screens that have none. See [Back](#back).                |
 | `SafeAreaTop`       | Keeps a header clear of the status bar. See [Wiring](WIRING.md#status-bar).     |
 | `ScrollToTopOnOpen` | Starts every scroll view at the top. `AppScreen` adds it.                       |
@@ -318,5 +318,5 @@ After a failure, read `LastError` in the callback. These classes support `Networ
 
 A coroutine runs on whichever object started it and stops if that object is disabled. A
 request that must outlive a screen runs on `NetworkManager` instead: `FeedbackModal`, because it closes when the answer is sent, `FeedbackAutoSend`, because
-the task screen hides behind Results, and the profile reload, because the task list is hidden
-behind the profile.
+the task screen hides behind Results, and the profile's reload and level change, so that the
+reply is handled even if the screen is switched off.
