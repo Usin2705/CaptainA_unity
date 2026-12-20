@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using SaySuomi.Modals;
 using SaySuomi.Navigation;
 using SaySuomi.Utils;
@@ -7,7 +8,9 @@ using UnityEngine.UI;
 
 namespace SaySuomi.Screens
 {
-    /// <summary>Lists the learner's average score for every sound, the weakest first.</summary>
+    /// <summary>
+    /// Lists the learner's average score for every sound, the weakest first and the untried last.
+    /// </summary>
     public class ProgressScreen : AppScreen
     {
         [SerializeField]
@@ -30,10 +33,12 @@ namespace SaySuomi.Screens
 
         private void OnEnable()
         {
-            UserData userData = SaveData.LoadUserData();
-            userData.phonemeScores.Sort();
+            IEnumerable<PhonemeScore> phonemeScores = SaveData
+                .LoadUserData()
+                .phonemeScores.OrderBy(score => score.no_tries == 0)
+                .ThenBy(score => score.average_score);
 
-            foreach (PhonemeScore phonemeScore in userData.phonemeScores)
+            foreach (PhonemeScore phonemeScore in phonemeScores)
             {
                 PhonemeScoreCard card = Instantiate(cardPrefab, content.transform, false);
                 card.Show(
