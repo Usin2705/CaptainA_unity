@@ -50,6 +50,9 @@ ExampleScreen
 └── BackButton    Last, so that nothing covers it. CloseButton on an overlay.
 ```
 
+`FreestyleScreen` does not scroll, so its content is `Content`, which holds `InputPanel` and
+`ResultPanel`. `CollapsibleTopPanel` on its `TopPanel` moves `Content` when the panel shrinks.
+
 Some screens use a plain `Header` instead of `TopPanel`. It can come first, because nothing scrolls
 underneath it.
 

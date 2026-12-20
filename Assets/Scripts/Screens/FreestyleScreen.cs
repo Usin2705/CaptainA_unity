@@ -1,74 +1,47 @@
-using System.Collections;
-using SaySuomi.Diagnostics;
 using SaySuomi.Managers;
 using SaySuomi.Modals;
 using SaySuomi.Navigation;
 using SaySuomi.Utils;
+using SaySuomi.Visuals;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace SaySuomi.Screens
 {
+    /// <summary>
+    /// The learner writes any Finnish sentence, reads it aloud and gets a score. This class moves
+    /// between the two panels and runs the recording.
+    /// </summary>
     public class FreestyleScreen : AppScreen
     {
+        private const string StartPrompt = "Did you find a new Finnish word or sentence?";
+        private const string WritePrompt = "Type in Finnish, and \nlet's practice!";
+        private const string ReadPrompt = "Tap the record \nbutton and speak.";
+        private const string ResultPrompt = "Here are your results. \n Great effort!";
+
         [SerializeField]
         private Button backButton;
 
-        [Header("Top Panel")]
-        [Tooltip("Shown until the learner focuses the text input.")]
+        [Tooltip("Large until the learner first selects the text input.")]
         [SerializeField]
-        private GameObject topPanelBigGO;
+        private CollapsibleTopPanel topPanel;
 
-        [Tooltip("Shown once the learner focuses the text input.")]
-        [SerializeField]
-        private GameObject topPanelSmallGO;
-
-        [Header("Card")]
-        [Tooltip("The prompt, the result message or an error. Always visible.")]
+        [Header("Content")]
+        [Tooltip("The prompt or the result message. Always visible.")]
         [SerializeField]
         private TextMeshProUGUI promptText;
 
         [Tooltip("Shown while the learner writes the sentence.")]
         [SerializeField]
-        private GameObject inputStateGO;
+        private FreestyleInputPanel inputPanel;
 
         [Tooltip("Shown while the learner reads the sentence aloud and sees the result.")]
         [SerializeField]
-        private GameObject resultStateGO;
-
-        [Header("Input State")]
-        [SerializeField]
-        private TMP_InputField inputText;
-
-        [SerializeField]
-        private Button startButton;
-
-        [Header("Result State")]
-        [SerializeField]
-        private TextMeshProUGUI readAloudText;
-
-        [Tooltip("Returns to the input state.")]
-        [SerializeField]
-        private GameObject againButtonGO;
-
-        [Tooltip("Plays the sample audio.")]
-        [SerializeField]
-        private GameObject sampleButtonGO;
-
-        [Tooltip("Plays back the learner's recording.")]
-        [SerializeField]
-        private GameObject replayButtonGO;
-
-        [Tooltip("Opens the detailed score.")]
-        [SerializeField]
-        private GameObject detailButtonGO;
-
-        [SerializeField]
-        private GameObject illustrationGO; // Illustration
+        private FreestyleResultPanel resultPanel;
 
         [Header("Recorder")]
-        [Tooltip("Holds the recorder and the wait icon.")]
+        [Tooltip("Holds the recorder and the wait icon. Shown along with the result panel.")]
         [SerializeField]
         private GameObject recorderArea;
 
@@ -77,86 +50,43 @@ namespace SaySuomi.Screens
 
         [Tooltip("Shown while waiting for the server.")]
         [SerializeField]
-        private GameObject waitIconGO;
-
-        [Header("Debug")]
-        [SerializeField]
-        private GameObject debugTextGO;
-
-        private AudioClip sampleClip;
-        private AudioClip replayClip;
+        private GameObject waitIcon;
 
         private RecordingControl recording;
-        private string transcript;
 
         protected override void Bind()
         {
-            // This is for testing purposes
-            // PlayerPrefs.SetInt("BackgroundFormCompleted", 0);
-            // PlayerPrefs.SetInt("ConsentGiven", 0);
-            // PlayerPrefs.SetInt("InfoPopupSeen", 0);
-            // PlayerPrefs.Save();
-
-            // Before SetUpStartUI, which uses it.
             recording = new RecordingControl(
                 recorder,
-                onRecorded: () => StartCoroutine(ProcessRecording()),
-                onFailed: OnRecordingFailed
+                onRecorded: OnRecorded,
+                onFailed: resultPanel.DropReplay
             );
 
-            SetUpStartUI();
-            inputText.onSelect.AddListener(
-                delegate
-                {
-                    OnInputTextFocus(inputText);
-                }
-            );
-            // inputText.onDeselect.AddListener(delegate { OnInputTextUnfocus(inputText); });
-            inputText.onValueChanged.AddListener(
-                delegate
-                {
-                    OnInputTextChange(inputText);
-                }
-            );
+            topPanel.Bind();
+            inputPanel.Bind(onFocused: OnInputFocused, onFinished: ShowSentence);
+            resultPanel.Bind(onAgain: WriteAgain);
 
-            // This is not working, as it trigger even when the text is unfocused
-            // inputText.onEndEdit.AddListener(delegate { OnInputTextFinish(inputText); });
             ButtonWiring.Replace(backButton, () => Navigator.GetManager().Back());
-            startButton.onClick.AddListener(OnStartButtonClick);
             ButtonWiring.Replace(recorder.StopButton, recording.Stop);
-            ButtonWiring.Replace(recorder.RecordButton, OnRecordButtonClick);
             ButtonWiring.Replace(
-                sampleButtonGO.GetComponent<Button>(),
-                () => AudioManager.GetManager().PlayAudioClip(sampleClip)
+                recorder.RecordButton,
+                () => recording.Begin(RecordingControl.SecondsToRead(resultPanel.Sentence))
             );
-            ButtonWiring.Replace(
-                replayButtonGO.GetComponent<Button>(),
-                () => AudioManager.GetManager().PlayAudioClip(replayClip)
-            );
-            againButtonGO.GetComponent<Button>().onClick.AddListener(OnAgainButtonClick);
+
+            // Here rather than in OnEnable, so that a sentence is still there on the next visit.
+            promptText.text = StartPrompt;
+            resultPanel.Hide();
+            recorderArea.SetActive(false);
         }
 
         private void OnEnable()
         {
-            // This is for testing purposes
-            // PlayerPrefs.SetInt("BackgroundFormCompleted", 0);
-            // PlayerPrefs.SetInt("ConsentGiven", 0);
-            // PlayerPrefs.Save();
-
             if (!PlayerPrefs.HasKey(Const.PREF_INS_MAIN))
             {
                 InstructionModal.Show(Const.PREF_INS_MAIN, Const.INSTRUCTION_MAIN);
             }
         }
 
-        // Start is called once before the first execution of Update after the MonoBehaviour is created
-        private void Start()
-        {
-            // Set the start UI to be active
-            SetUpStartUI();
-        }
-
-        // Update is called once per frame
         private void Update()
         {
             recording.Tick();
@@ -167,270 +97,63 @@ namespace SaySuomi.Screens
             recording.Cancel();
         }
 
-        public void SetUpStartUI()
+        private void OnInputFocused()
         {
-            ShowInputState("Did you find a new Finnish word or sentence?", hasStarted: false);
-
-            // Enabled while the input is empty too, because tapping it then selects the input
-            startButton.interactable = true;
+            topPanel.Collapse();
+            promptText.text = WritePrompt;
         }
 
-        public void SetupFocusTextUI()
+        private void ShowSentence(string sentence)
         {
-            ShowInputState("Type in Finnish, and \nlet's practice!", hasStarted: true);
+            promptText.text = ReadPrompt;
 
-            // Only enable the start button if there is text in the input field
-            startButton.interactable = inputText.text.Length > 0;
-        }
-
-        public void SetUpReadAloudUI()
-        {
-            promptText.text = "Tap the record \nbutton and speak.";
-
-            // Santinize the text
-            string finnishText = inputText.text;
-            finnishText = TextUtils.SantinizeText(finnishText).ToLower();
-
-            readAloudText.text = finnishText;
-
-            // Set ReadAloudText to normal following design guideline
-            // ReadAloudText is the text that will be read aloud
-            // It will be set to bold when the result is shown
-            readAloudText.fontStyle = FontStyles.Normal;
-
-            inputStateGO.SetActive(false);
-            resultStateGO.SetActive(true);
+            inputPanel.Hide();
+            resultPanel.Show(sentence);
             recorderArea.SetActive(true);
-            recording.ShowRecordButton();
-            againButtonGO.SetActive(true);
-
-            // These belong to a recording, and there is none of this sentence yet
-            replayButtonGO.SetActive(false);
-            detailButtonGO.SetActive(false);
-
-            // Try to find the illustration and display it
-            ShowSampleIllustration(finnishText);
-
-            // Try to find if there is audio sample for the text
-            ShowSampleAudio(finnishText);
-
-            // Clean the input text
-            inputText.text = "";
-
-            ClearDebugText();
         }
 
-        // Nothing is moved here. The layout groups place the card below the top panel shown.
-        private void ShowInputState(string prompt, bool hasStarted)
+        private void WriteAgain()
         {
-            topPanelBigGO.SetActive(!hasStarted);
-            topPanelSmallGO.SetActive(hasStarted);
-
-            promptText.text = prompt;
-
-            inputStateGO.SetActive(true);
-            resultStateGO.SetActive(false);
-            recorderArea.SetActive(false);
-            illustrationGO.SetActive(false);
-
             // Again can be tapped during a recording.
             recording.Cancel();
-            waitIconGO.SetActive(false);
-            ClearDebugText();
+
+            resultPanel.Hide();
+            recorderArea.SetActive(false);
+
+            promptText.text = WritePrompt;
+            inputPanel.Show();
         }
 
-        private void ClearDebugText()
+        private void OnRecorded()
         {
-            debugTextGO.SetActive(false);
-            debugTextGO.GetComponent<TextMeshProUGUI>().text = "";
+            waitIcon.SetActive(true);
+            resultPanel.ShowWaiting();
+
+            AudioManager audioManager = AudioManager.GetManager();
+            audioManager.GetAudioAndPost(resultPanel.Sentence, OnServerDone);
+            StartCoroutine(audioManager.LoadReplay(Const.REPLAY_FILENAME, resultPanel.ShowReplay));
         }
 
-        private void ShowSampleIllustration(string word)
+        // Nothing can replace the sentence before this, because the again and record buttons are
+        // hidden until then.
+        private void OnServerDone(bool serverOk)
         {
-            Sprite sprite = WordMedia.FindIllustration(word);
-            illustrationGO.GetComponent<Image>().sprite = sprite;
-            illustrationGO.SetActive(sprite != null);
-        }
+            NetworkManager network = NetworkManager.GetManager();
 
-        private void ShowSampleAudio(string word)
-        {
-            sampleClip = WordMedia.FindSample(word);
-            sampleButtonGO.SetActive(sampleClip != null);
-        }
-
-        private void OnInputTextFocus(TMP_InputField inputField)
-        {
-            // Log.Info(nameof(FreestyleScreen), inputField.name + " is focused.");
-            SetupFocusTextUI();
-        }
-
-        /// <summary>
-        /// Handles the event when the text in the input field changes.
-        /// </summary>
-        /// <param name="inputField">The input field whose text has changed.</param>
-        /// <remarks>
-        /// This method lenables or disables the Start button based on whether the input field contains any text.
-        /// If the input field's text length is greater than 0, the Start button is made interactable.
-        /// Otherwise, the Start button is made non-interactable.
-        /// </remarks>
-        private void OnInputTextChange(TMP_InputField inputField)
-        {
-            // If the input field contains any text, enable the Start button
-            startButton.interactable = inputField.text.Length > 0;
-
-            // If the input field is longer than max char, do not allow to enter more
-            if (inputField.text.Length > Const.MAX_CHAR_ALLOWED)
+            if (serverOk)
             {
-                inputField.text = inputField.text.Substring(0, Const.MAX_CHAR_ALLOWED);
-                // Log.Info(nameof(FreestyleScreen), inputField.name + " restricted to : " + inputField.text);
-            }
-        }
-
-        private void OnInputTextUnfocus(TMP_InputField inputField)
-        {
-            Log.Info(nameof(FreestyleScreen), inputField.name + " is unfocused.");
-        }
-
-        /// <summary>
-        /// Handles two type of event depend on the scenario:
-        /// 1. The user focus on the EditText when the EditText is empty -> change to EditText focus layout
-        /// 2. The input field's text is finished and the SayIt button is clicked. -> change to new layout
-        /// </summary>
-        private void OnStartButtonClick()
-        {
-            Log.Info(nameof(FreestyleScreen), "Start button clicked to focus on EditText.");
-            if (inputText.text.Length > 0)
-            {
-                // Log.Info(nameof(FreestyleScreen), inputText.name + " text finished: " + inputText.text);
-                OnStartButtonClickDoneText();
+                promptText.text = ResultPrompt;
+                resultPanel.ShowScore(network.Pronunciation);
             }
             else
             {
-                inputText.Select();
-                // Log.Info(nameof(FreestyleScreen), inputText.name + " text finished but there is nothing: " + inputText.text);
+                promptText.text = ReadPrompt;
+                resultPanel.ShowError(network.LastError.Message);
             }
-        }
 
-        private void OnStartButtonClickDoneText()
-        {
-            Log.Info(nameof(FreestyleScreen), "Start button clicked to finish EditText.");
-            SetUpReadAloudUI();
-        }
-
-        private void OnAgainButtonClick()
-        {
-            Log.Info(nameof(FreestyleScreen), "Again button clicked.");
-            SetupFocusTextUI();
-
-            // Refocus on the input text
-            inputText.Select();
-        }
-
-        private void OnRecordButtonClick()
-        {
-            Log.Info(nameof(FreestyleScreen), "Record button clicked.");
-
-            // Get the text from the ReadAloudText and store it in the transcript variable
-            // Technically, this should be done in the OnStartButtonClickDoneText method, but it is done here
-            // to ensure that the text is captured before the recording starts and to be consistent with the
-            // original code.
-            // Use GetParsedText(): This returns the plain text content with all rich text formatting removed.
-            // Since we are format result with richtext, this is the best method to use. (in case user record after the result is shown)
-            transcript = readAloudText.GetParsedText();
-            // Log.Info(nameof(FreestyleScreen), "Transcript: " + transcript);
-
-            // Santinize the text
-            // We already did this in the OnStartButtonClickDoneText method, but it is done here
-            // to ensure that the text is properly captured before the recording starts.
-            transcript = TextUtils.SantinizeText(transcript).ToLower();
-            Log.Info(nameof(FreestyleScreen), "Sanitized Transcript: " + transcript);
-
-            recording.Begin(RecordingControl.SecondsToRead(transcript));
-        }
-
-        private void OnRecordingFailed()
-        {
-            // Both play a recording, and the only one left is the previous attempt.
-            replayButtonGO.SetActive(false);
-            detailButtonGO.SetActive(false);
-        }
-
-        private IEnumerator ProcessRecording()
-        {
-            // PromptText doubles as this panel's status line: it is always visible and shows
-            // either the prompt, the result banner, or an error.
-            // Toggle the loading
-            waitIconGO.SetActive(true);
-
-            // Turn off the replay button
-            // It will be a mess if the user click the replay button while the server is still processing
-            againButtonGO.SetActive(false);
-
-            // Kept so the score is applied to the sentence that was actually sent.
-            string postedTranscript = transcript;
-
-            AudioManager
-                .GetManager()
-                .GetAudioAndPost(
-                    postedTranscript,
-                    OnServerDone: serverOk =>
-                    {
-                        // The wording lives here rather than in NetworkManager, because
-                        // PromptText is this panel's element and only this panel knows it is
-                        // a status line rather than an error-only label.
-                        ASRResult result = null;
-                        if (serverOk)
-                        {
-                            result = NetworkManager.GetManager().Pronunciation;
-                            readAloudText.text = TextUtils.FormatTextResult(
-                                postedTranscript,
-                                result.score
-                            );
-
-                            promptText.text = "Here are your results. \n Great effort!";
-
-                            // Set the result text to bold following design guideline
-                            readAloudText.fontStyle = FontStyles.Bold;
-                        }
-                        else
-                        {
-                            promptText.text = NetworkManager.GetManager().LastError.Message;
-                        }
-
-                        OnServerDone(result);
-                    }
-                );
-
-            yield return AudioManager
-                .GetManager()
-                .LoadReplay(Const.REPLAY_FILENAME, clip => replayClip = clip);
-
-            replayButtonGO.SetActive(replayClip != null);
-        }
-
-        // The result is null when the recording could not be scored.
-        private void OnServerDone(ASRResult result)
-        {
-            waitIconGO.SetActive(false);
+            waitIcon.SetActive(false);
+            resultPanel.EndWaiting();
             recording.ShowRecordButton();
-            againButtonGO.SetActive(true);
-
-            bool hasDetails = result != null && replayClip != null;
-            detailButtonGO.SetActive(hasDetails);
-            if (hasDetails)
-            {
-                // To be safe, remove all old listeners were add to this component
-                detailButtonGO.GetComponent<Button>().onClick.RemoveAllListeners();
-                // Add onclick to text result
-                detailButtonGO
-                    .GetComponent<Button>()
-                    .onClick.AddListener(() =>
-                        Navigator
-                            .GetManager()
-                            .Open<ScoreDetailModal>()
-                            .Show(transcript, result, null, replayClip)
-                    );
-            }
         }
     }
 }

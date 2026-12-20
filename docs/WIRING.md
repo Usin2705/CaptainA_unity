@@ -71,22 +71,22 @@ never opened.
 Use these from `Assets/Prefabs` rather than copying an existing object, so that a change to a
 prefab reaches every screen:
 
-| Prefab             | Folder       | Use it for                                                       |
-| ------------------ | ------------ | ---------------------------------------------------------------- |
-| `PrimaryButton`    | `Buttons`    | The main action of a screen or modal                             |
-| `SecondaryButton`  | `Buttons`    | Any other action                                                 |
-| `DangerButton`     | `Buttons`    | Deleting something                                               |
-| `TaskButton`       | `Buttons`    | A wide button in a list, such as the ASA tasks                   |
-| `Recorder`         | `Buttons`    | The record button, and the countdown with its stop button        |
-| `BackButton`       | `Buttons`    | The round back arrow, top-left on a `Screen` layer entry         |
-| `CloseButton`      | `Buttons`    | The round X, top-right on an overlay. A variant of `BackButton`. |
-| `TopPanel`         | `Navigation` | The coloured top of a screen. Only its title and colours change. |
-| `ModalCard`        | `Modals`     | Every modal. See [Hierarchy](HIERARCHY.md#inside-a-modal).       |
-| `OptionRow`        | `Modals`     | One answer in a form. It grows when its text wraps.              |
-| `ScoreCard`        | `Cards`      | One score with its stars                                         |
-| `FlashcardDeck`    | `Cards`      | One deck in the deck list                                        |
-| `PhonemeCard`      | `Cards`      | One sound to improve, in the score details                       |
-| `PhonemeScoreCard` | `Cards`      | One sound and its average score, in Progress                     |
+| Prefab             | Folder       | Use it for                                                                                    |
+| ------------------ | ------------ | --------------------------------------------------------------------------------------------- |
+| `PrimaryButton`    | `Buttons`    | The main action of a screen or modal                                                          |
+| `SecondaryButton`  | `Buttons`    | Any other action                                                                              |
+| `DangerButton`     | `Buttons`    | Deleting something                                                                            |
+| `TaskButton`       | `Buttons`    | A wide button in a list, such as the ASA tasks                                                |
+| `Recorder`         | `Buttons`    | The record button, and the countdown with its stop button                                     |
+| `BackButton`       | `Buttons`    | The round back arrow, top-left on a `Screen` layer entry                                      |
+| `CloseButton`      | `Buttons`    | The round X, top-right on an overlay. A variant of `BackButton`.                              |
+| `TopPanel`         | `Navigation` | The coloured top of a screen. Only its title and colours change, and its height in Freestyle. |
+| `ModalCard`        | `Modals`     | Every modal. See [Hierarchy](HIERARCHY.md#inside-a-modal).                                    |
+| `OptionRow`        | `Modals`     | One answer in a form. It grows when its text wraps.                                           |
+| `ScoreCard`        | `Cards`      | One score with its stars                                                                      |
+| `FlashcardDeck`    | `Cards`      | One deck in the deck list                                                                     |
+| `PhonemeCard`      | `Cards`      | One sound to improve, in the score details                                                    |
+| `PhonemeScoreCard` | `Cards`      | One sound and its average score, in Progress                                                  |
 
 `SecondaryButton`, `DangerButton` and `TaskButton` are variants of `PrimaryButton`, so its shape
 and text size are changed in one place. `MainScene` uses `LanguageDropdown` too, so a change to
