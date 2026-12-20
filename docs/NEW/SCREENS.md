@@ -110,10 +110,13 @@ flowchart TD
 
     task -- "Back, once any recording has stopped" --> list
     task -- "Send" --> loading["Task loading (modal)"]
-    loading -- "Back after failure" --> task
+    loading -- "Back or dim after failure" --> task
     loading -- "Results button" --> results["Results"]
     results -- "New Task or back" --> list
 ```
+
+Leaving the task screen deletes the recording from the device, whether or not it was sent. Until
+then the learner can listen to it, and send it again if sending failed.
 
 The task list is the Advanced tab's root, and `ASAOnboarding` opens the forms over it each time it
 opens, so the tasks are never usable before both are done. Back goes from the form to the consent

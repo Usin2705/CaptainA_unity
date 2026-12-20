@@ -33,6 +33,13 @@
 // Use the length out parameter to know where the data stops.
 //
 
+//
+// Altered for SaySuomi. This is not the original software, nor R-WebsterNoble's fork.
+// - Save() logs the file path.
+// - Trimming a clip that is entirely silent gives an empty WAV instead of the full clip.
+// - Added HasSound().
+//
+
 using System;
 using System.IO;
 using System.Text;
@@ -66,6 +73,15 @@ public static class SavWav
             writer.Write(wav, 0, (int)length);
             Log.Info(nameof(SavWav), $"Wav save file path: {filepath}");
         }
+    }
+
+    /// <summary>False when trimming would leave nothing, because every sample is silent.</summary>
+    public static bool HasSound(AudioClip clip)
+    {
+        var samples = new float[clip.samples * clip.channels];
+        clip.GetData(samples, 0);
+
+        return Array.Exists(samples, sample => (short)(sample * RescaleFactor) != 0);
     }
 
     public static byte[] GetWav(AudioClip clip, out uint length, bool trim = false)

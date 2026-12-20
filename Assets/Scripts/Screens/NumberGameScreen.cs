@@ -191,6 +191,12 @@ namespace SaySuomi.Screens
 
         public void OnFinnishTimer()
         {
+            if (!AudioManager.GetManager().FinishRecording())
+            {
+                AbandonRecording();
+                return;
+            }
+
             TextMeshProUGUI resultTextTMP = numberLabelGO.GetComponentInChildren<TextMeshProUGUI>();
             number = TextUtils.RemoveColorTag(resultTextTMP.text);
 
@@ -308,13 +314,27 @@ namespace SaySuomi.Screens
 
         private void OnRecordButtonClicked()
         {
-            progressBarGO.SetActive(true);
-            // Start recording
-            AudioManager.GetManager().StartRecording((int)recordingTime);
-
             // Start the timer
             // Should not use invoke or delay as it will cause the timer to be inaccurate
+            // Before recording starts, because a missing microphone abandons it straight away.
             StartTimer();
+
+            AudioManager.GetManager().StartRecording((int)recordingTime, AbandonRecording);
+        }
+
+        /// <summary>
+        /// Goes back to the record button without a result, because there was no microphone or it
+        /// captured nothing.
+        /// </summary>
+        private void AbandonRecording()
+        {
+            currentTime = 0;
+            progressBarGO.SetActive(false);
+            recordButtonGO.SetActive(true);
+
+            // The only recording left is the previous attempt.
+            replayClip = null;
+            replayButtonGO.SetActive(false);
         }
 
         private IEnumerator LoadAudioClip(string filename)

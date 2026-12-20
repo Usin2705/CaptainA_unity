@@ -1,6 +1,3 @@
-using System.Collections;
-using System.Linq;
-using System.Runtime.Serialization.Formatters;
 using SaySuomi.Diagnostics;
 using SaySuomi.Managers;
 using SaySuomi.Modals;
@@ -9,11 +6,16 @@ using SaySuomi.UserBehaviour;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Localization;
-using UnityEngine.Serialization;
 using UnityEngine.UI;
 
 namespace SaySuomi.Screens
 {
+    /// <summary>
+    /// One ASA speaking task: its prompt, and the controls to record an answer, listen to it and
+    /// send it. <see cref="TaskSendingModal"/> takes over once the answer is sent.
+    ///
+    /// The recording lasts until the learner leaves the screen, whether or not it was sent.
+    /// </summary>
     public class ASATaskScreen : AppScreen
     {
         [Header("Task")]
@@ -23,14 +25,18 @@ namespace SaySuomi.Screens
         private TaskAttributes[] tasks;
 
         [SerializeField]
-        private TextMeshProUGUI taskTextGO;
+        private TextMeshProUGUI taskText;
 
         [SerializeField]
-        private Image taskImageGO;
+        private Image taskImage;
 
-        [Tooltip("Pos Y of the task text when the task has no picture.")]
+        [Tooltip("The task text scrolls in here when it is too long to fit.")]
         [SerializeField]
-        private float taskTextPosYWithoutImage = 0f;
+        private ScrollRect taskTextScroll;
+
+        [Tooltip("Top of the scroll view when the task has no picture.")]
+        [SerializeField]
+        private float taskTextTopWithoutImage = 650f;
 
         [Tooltip("Also the template for the back button on screens that have none of their own.")]
         [SerializeField]
@@ -38,181 +44,96 @@ namespace SaySuomi.Screens
 
         [Header("Recording")]
         [SerializeField]
-        private GameObject recordButtonGO;
+        private Button recordButton;
 
-        [Tooltip("Stops the recording.")]
         [SerializeField]
-        private GameObject pauseButtonGO;
+        private Button stopButton;
 
         [Tooltip("Fill that counts down the recording time.")]
         [SerializeField]
-        private GameObject progressBarGO;
+        private Image progressBar;
 
         [SerializeField]
         private GameObject progressBarBackgroundGO;
 
         [Header("Replay and Send")]
         [SerializeField]
-        private GameObject replayButtonGO;
+        private Button replayButton;
 
         [Tooltip("Shown while the recording replays, and stops the replay.")]
-        [FormerlySerializedAs("replayBarGO")]
         [SerializeField]
-        private GameObject stopReplayButtonGO;
-
-        [SerializeField]
-        private GameObject sendButtonGO;
-
-        [Header("Sending Modal")]
-        [SerializeField]
-        private TextMeshProUGUI loadingTitleText;
+        private Button stopReplayButton;
 
         [SerializeField]
-        private GameObject loadingIconGO;
+        private Button sendButton;
 
-        [SerializeField]
-        private GameObject errorTextGO;
-
-        [SerializeField]
-        private FeedbackQuestion selfRatingQuestion;
-
-        [Tooltip("Shown once the server has scored the recording.")]
-        [SerializeField]
-        private GameObject resultsButtonGO;
-
-        [Tooltip("Shown only after a failed send.")]
-        [SerializeField]
-        private GameObject backButtonGO;
-
-        [System.NonSerialized]
-        public int currentTaskSelected = -1;
-
-        private TaskSendingModal loadingModal;
-
-        // Posts the self-assessment emoji on tap rather than waiting for Results. Built once
-        // and kept: it remembers what the server already has, and that memory is what stops
-        // the Results button re-sending an answer that has not changed.
-        private FeedbackAutoSend selfAssessmentFeedback;
+        private TaskSendingModal sendingModal;
 
         private LocalizedTextHelper taskTextHelper;
 
-        private LocalizedTextHelper loadingTitleHelper;
+        // The scene's own top for the scroll view, which leaves room for the picture.
+        private float taskTextTopWithImage;
 
-        private LocalizedTextHelper loadingErrorHelper;
+        private int taskIndex;
 
-        // The scene's own position for the text, read on the first DisplayTask so tasks with a
-        // picture are put back exactly where the scene has them.
-        private float? taskTextPosYWithImage;
+        private bool isRecording;
 
-        private bool isRecording = false;
+        private bool isReplaying;
 
-        private bool isReplaying = false;
-
-        private float currentTime = 0;
-
-        private AudioClip recording;
+        // What is left of the recording or the replay, in seconds.
+        private float timeLeft;
 
         /// <summary>
-        /// The id the DTA server knows this task by. Its task ids start at 1
-        /// (inference/assets/task_id_map.json: 1 = the friend borrowing money, 2 = cannot come
-        /// to work, ... 5, and 6 = the experimental "An Important Place", DTA task 04_a), while
-        /// currentTaskSelected is an index into the tasks array above and starts at 0.
-        ///
-        /// Sending the index unshifted made task 1 fail with 400 "Unknown task_id 0" and -
-        /// far worse - scored tasks 2 to 5 against the PREVIOUS task's prompt, which returns
-        /// a plausible number and no error at all. Convert here and nowhere else, so the value
-        /// we send and the value we check the response against cannot drift apart.
+        /// The server's ID for this task. Its IDs start at 1, but the index starts at 0. Never send
+        /// the index, because the server then scores the answer against the previous task, and that
+        /// score looks believable.
         /// </summary>
-        public int CurrentServerTaskId => currentTaskSelected + 1;
+        public int CurrentServerTaskId => taskIndex + 1;
 
         public override AppScreen RedirectTarget => ASAOnboarding.TaskListUntilComplete;
 
         /// <summary>The button ScreenBackButton copies, so all back buttons look the same.</summary>
         internal GameObject BackButtonTemplate => taskBackButton.gameObject;
 
+        private TaskAttributes CurrentTask => tasks[taskIndex];
+
+        private RectTransform TaskTextArea => (RectTransform)taskTextScroll.transform;
+
         protected override void Bind()
         {
-            loadingModal = Navigator.GetManager().Get<TaskSendingModal>();
-
             Navigator navigator = Navigator.GetManager();
 
-            ButtonWiring.Replace(recordButtonGO.GetComponent<Button>(), OnRecordButtonClicked);
-            ButtonWiring.Replace(
-                pauseButtonGO.GetComponent<Button>(),
-                () =>
-                {
-                    // Here rather than in StopRecord: the timer and back also call it, and only
-                    // taps count.
-                    TrackMicButton(MicButton.Stop);
-                    StopRecord();
-                }
-            );
-            ButtonWiring.Replace(sendButtonGO.GetComponent<Button>(), OnSendButtonClicked);
-            ButtonWiring.Replace(replayButtonGO.GetComponent<Button>(), OnReplayButtonClicked);
-            ButtonWiring.Replace(
-                stopReplayButtonGO.GetComponent<Button>(),
-                OnStopReplayButtonClicked
-            );
-            ButtonWiring.Replace(taskBackButton, () => navigator.Back());
-            ButtonWiring.Replace(resultsButtonGO.GetComponent<Button>(), OnResultsButtonClicked);
-            ButtonWiring.Replace(backButtonGO.GetComponent<Button>(), () => navigator.Back());
+            sendingModal = navigator.Get<TaskSendingModal>();
+            taskTextHelper = new LocalizedTextHelper(taskText);
+            taskTextTopWithImage = -TaskTextArea.offsetMax.y;
 
-            loadingModal.OnDiscard = selfRatingQuestion.Clear;
-            selfRatingQuestion.Changed += UpdateResultsButton;
-            UpdateResultsButton();
-            PanelEventWatcher.Attach(
-                loadingModal.gameObject,
-                () => new LoadingModalToggled(CurrentServerTaskId)
-            );
+            ButtonWiring.Replace(recordButton, OnRecordButtonClicked);
+            ButtonWiring.Replace(stopButton, OnStopButtonClicked);
+            ButtonWiring.Replace(replayButton, OnReplayButtonClicked);
+            ButtonWiring.Replace(stopReplayButton, StopReplay);
+            ButtonWiring.Replace(sendButton, Send);
+            ButtonWiring.Replace(taskBackButton, navigator.Back);
 
-            // Each emoji now posts the moment it is tapped, so a learner who rates the result
-            // and then quits, or backs out to redo the task, is still counted. Results keeps
-            // sending as well - see OnResultsButtonClicked.
-            //
-            // Hosted on NetworkManager, because this screen hides behind Results and a post
-            // running on it would die there.
-            selfAssessmentFeedback = new FeedbackAutoSend(
-                NetworkManager.GetManager(),
-                "self_assessment"
-            );
-            selfAssessmentFeedback.Attach(
-                selfRatingQuestion.Ratings,
-                () => selfRatingQuestion.Comment.text
-            );
-            selfAssessmentFeedback.AttachComment(
-                selfRatingQuestion.Comment,
-                selfRatingQuestion.Ratings
+            ScrollDepthReporter.Attach(
+                taskTextScroll,
+                depth => UserEvents.Track(new TaskPanelScrolled(depth, CurrentServerTaskId))
             );
         }
 
         private void OnEnable()
         {
-            stopReplayButtonGO.SetActive(false);
-            progressBarBackgroundGO.SetActive(false);
-            progressBarGO.SetActive(false);
-
-            pauseButtonGO.SetActive(false);
-            recordButtonGO.SetActive(true);
-            sendButtonGO.SetActive(false);
-            replayButtonGO.SetActive(false);
-
-            // The panel is reused, so it must open in a known state rather than whatever the
-            // last visit left behind. OnDisable already does this, but not every way out of a
-            // screen runs it - the app being backgrounded mid-recording does not - and the
-            // cost of being wrong here is a Stop button that never works again.
-            CancelRecording();
+            ShowControls(Controls.Ready);
         }
 
         private void Update()
         {
-            // Show relevant animations depending on state
             if (isRecording)
             {
-                UpdateProgressBar();
+                CountDownRecording();
             }
-            if (isReplaying)
+            else if (isReplaying)
             {
-                UpdateReplayTimer();
+                CountDownReplay();
             }
         }
 
@@ -220,29 +141,27 @@ namespace SaySuomi.Screens
         private void OnDisable()
         {
             UserEvents.PanelClosed<TaskPanelToggled>();
-
-            taskTextHelper?.ClearText();
+            taskTextHelper.ClearText();
 
             // Already destroyed when this runs because the app is quitting.
             AudioManager audioManager = AudioManager.GetManager();
             if (audioManager != null)
             {
-                audioManager.StopReplaying();
+                if (isRecording)
+                {
+                    audioManager.CancelRecording();
+                }
+
+                audioManager.DeleteAsaRecording();
             }
 
-            CancelRecording();
-        }
-
-        private void OnDestroy()
-        {
-            loadingTitleHelper?.ClearText();
-            loadingErrorHelper?.ClearText();
+            isRecording = false;
+            isReplaying = false;
         }
 
         /// <summary>
-        /// The microphone takes priority over leaving, because leaving would throw the recording
-        /// away. What the screen shows then is Stop, so back does that: the first press stops
-        /// the recording, and the next one leaves.
+        /// Back stops a running recording instead of leaving, because leaving would throw it away.
+        /// The next back leaves.
         /// </summary>
         public override bool HandleBack()
         {
@@ -251,186 +170,52 @@ namespace SaySuomi.Screens
                 return false;
             }
 
-            StopRecord();
+            StopRecording();
             return true;
         }
 
-        public void DisplayTask(int taskSelected)
+        /// <summary>Shows a task. Call it right after opening the screen.</summary>
+        /// <param name="index">The task's position in the task list, which starts at 0.</param>
+        public void DisplayTask(int index)
         {
-            // Determines graphic and text for selected task if applicable
-            currentTaskSelected = taskSelected;
-            TaskAttributes task = tasks[taskSelected];
+            taskIndex = index;
 
-            taskTextHelper ??= new LocalizedTextHelper(taskTextGO);
-            taskTextHelper?.SetText(task.taskText);
+            bool hasImage = CurrentTask.taskImage != null;
+            taskImage.gameObject.SetActive(hasImage);
+            taskImage.sprite = CurrentTask.taskImage;
 
-            if (task.taskImage != null)
-            {
-                taskImageGO.gameObject.SetActive(true);
-                taskImageGO.sprite = task.taskImage;
-            }
-            else
-            {
-                taskImageGO.gameObject.SetActive(false);
-            }
-
-            // The text sits below the picture. Without one that gap is wasted, and a long prompt
-            // runs into the record button. Only task 6 has no picture today.
-            RectTransform textRect = taskTextGO.rectTransform;
-            taskTextPosYWithImage ??= textRect.anchoredPosition.y;
-            textRect.anchoredPosition = new Vector2(
-                textRect.anchoredPosition.x,
-                task.taskImage != null ? taskTextPosYWithImage.Value : taskTextPosYWithoutImage
-            );
+            taskTextHelper.SetText(CurrentTask.taskText);
+            PlaceTaskText(hasImage);
 
             // Here rather than in OnEnable, which runs before the task is known.
             UserEvents.PanelOpened(new TaskPanelToggled(CurrentServerTaskId));
         }
 
-        public void OnRecordButtonClicked()
+        // The text sits below the picture. Without one it starts higher, so more of it fits before
+        // it scrolls.
+        private void PlaceTaskText(bool hasImage)
+        {
+            float top = hasImage ? taskTextTopWithImage : taskTextTopWithoutImage;
+            TaskTextArea.offsetMax = new Vector2(TaskTextArea.offsetMax.x, -top);
+        }
+
+        private void OnRecordButtonClicked()
         {
             TrackMicButton(MicButton.Record);
-
-            // Stop stays dead until the microphone is genuinely open. It used to be re-enabled
-            // by a 0.3s timer running alongside AudioManager's own 0.3s startup delay, so the
-            // two finished together and a quick tap could land Microphone.End() before the
-            // Microphone.Start() it was meant to cancel: the device then opened *after* the
-            // stop and recorded on unattended, while the file saved was whatever the clip held
-            // from before. Waiting for the callback removes the race rather than tuning it.
-            var stopButton = pauseButtonGO.GetComponent<Button>();
-            stopButton.interactable = false;
-
-            StartTimer();
-
-            AudioManager
-                .GetManager()
-                .StartRecording(
-                    (int)tasks[currentTaskSelected].recordingTime,
-                    started =>
-                    {
-                        if (started)
-                        {
-                            stopButton.interactable = true;
-                            return;
-                        }
-
-                        // No microphone - permission refused, or another app holds the device.
-                        // Put the panel back rather than counting down against a recording
-                        // that is not happening and then offering the silence for replay.
-                        Log.Error(
-                            nameof(ASATaskScreen),
-                            "Recording did not start; returning to the record button."
-                        );
-                        AbandonRecording();
-                    }
-                );
+            StartRecording();
         }
 
-        public void StopRecord()
+        // Only taps are tracked, so not in StopRecording, which the timer and back also call.
+        private void OnStopButtonClicked()
         {
-            isRecording = false;
-
-            progressBarBackgroundGO.SetActive(false);
-            progressBarGO.SetActive(false);
-
-            // Stop recording and save the audio
-            bool saved = AudioManager.GetManager().StopRecording();
-
-            if (!saved)
-            {
-                // Stopped before the device captured anything - a tap the instant Stop became
-                // live, or a microphone that never opened. There is no answer here to send or
-                // replay, and offering the silence as one is how a learner ends up submitting
-                // 30 seconds of nothing.
-                AbandonRecording();
-                return;
-            }
-
-            pauseButtonGO.SetActive(false);
-            recordButtonGO.SetActive(true);
-            sendButtonGO.SetActive(true);
-            replayButtonGO.SetActive(true);
-
-            // Retrieve audio for replaying
-            StartCoroutine(
-                AudioManager.GetManager().LoadAudioClip(Const.ASA_FILENAME, replayButtonGO)
-            );
+            TrackMicButton(MicButton.Stop);
+            StopRecording();
         }
 
-        public void OnReplayButtonClicked()
+        private void OnReplayButtonClicked()
         {
             TrackMicButton(MicButton.Replay);
-
-            // Retrieve audio and set the relevant variables for playing the animation
-            recording = AudioManager.GetManager().GetReplayClip();
-            currentTime = recording.length;
-            stopReplayButtonGO.SetActive(true);
-            isReplaying = true;
-        }
-
-        public void OnStopReplayButtonClicked()
-        {
-            AudioManager.GetManager().StopReplaying();
-            EndReplay();
-        }
-
-        public void OnSendButtonClicked()
-        {
-            AudioManager.GetManager().StopReplaying();
-            isReplaying = false;
-            replayButtonGO.SetActive(false);
-            stopReplayButtonGO.SetActive(false);
-
-            // The popup is reused for every recording, so put the title back to its sending
-            // state here. Otherwise the second recording spins underneath whatever the first
-            // one finished with.
-            SetLoadingTitle(ServerNotices.Loading());
-
-            // Send the audio to the server when clicked
-            AudioManager.GetManager().GetAudioAndPost_ASA(CurrentServerTaskId, OnASAPostDone);
-
-            // The popup only offers Back once the upload has failed. While the request is in
-            // flight there is nothing to go back to, and once the result has arrived the way on
-            // is Results - backing out there would throw away a score the learner cannot get
-            // again without recording the task a second time.
-            loadingModal.Dismissible = false;
-            Navigator.GetManager().Open(loadingModal);
-
-            selfRatingQuestion.Clear();
-            resultsButtonGO.SetActive(false);
-            errorTextGO.SetActive(false);
-            loadingIconGO.SetActive(true);
-            backButtonGO.SetActive(false);
-        }
-
-        // The rating is optional here, so only a comment without one holds the learner back.
-        private void UpdateResultsButton()
-        {
-            resultsButtonGO.GetComponent<Button>().interactable =
-                !selfRatingQuestion.HasUnratedComment;
-        }
-
-        public void OnResultsButtonClicked()
-        {
-            var self_rating = selfRatingQuestion.Ratings.ActiveToggles().FirstOrDefault();
-            string comment_self_rating = selfRatingQuestion.Comment.text;
-
-            // Reset feedback forms, which OnDiscard does, and go to feedback panel
-            Navigator navigator = Navigator.GetManager();
-            loadingModal.Dismissible = true;
-            navigator.Back();
-            navigator.Push<ASAResultsScreen>();
-
-            if (self_rating != null)
-            {
-                // Usually a no-op by now: the emoji posted itself when it was tapped. It still
-                // matters when a comment was typed afterwards, and when the tap happened
-                // before the assessment id existed.
-                selfAssessmentFeedback.Send(
-                    self_rating.GetComponent<OptionValue>().value,
-                    comment_self_rating
-                );
-            }
+            StartReplay();
         }
 
         private void TrackMicButton(MicButton button)
@@ -438,146 +223,126 @@ namespace SaySuomi.Screens
             UserEvents.Track(new MicButtonClicked(button, CurrentServerTaskId));
         }
 
-        private void StartTimer()
+        private void StartRecording()
         {
-            // Start countdown so the user knows how long the recording will be
-            currentTime = tasks[currentTaskSelected].recordingTime;
-
-            // Hide the record button and replace it with the pause button
-            recordButtonGO.SetActive(false);
-            pauseButtonGO.SetActive(true);
-            sendButtonGO.SetActive(false);
-            replayButtonGO.SetActive(false);
-            stopReplayButtonGO.SetActive(false);
-
-            // Show the countdown progress bar
-            progressBarBackgroundGO.SetActive(true);
-            progressBarGO.SetActive(true);
-
+            isReplaying = false;
             isRecording = true;
+            timeLeft = CurrentTask.recordingTime;
+            ShowControls(Controls.Recording);
+
+            // Until the microphone is running there is nothing to save.
+            stopButton.interactable = false;
+
+            AudioManager
+                .GetManager()
+                .StartRecording(
+                    (int)CurrentTask.recordingTime,
+                    onFailed: OnMicrophoneFailed,
+                    onStarted: () => stopButton.interactable = true
+                );
         }
 
-        private void UpdateProgressBar()
+        private void OnMicrophoneFailed()
         {
-            // Start decreasing currentTime with deltaTime and compare the ratio to given recordingTime
-            currentTime -= Time.deltaTime;
-            progressBarGO.GetComponent<Image>().fillAmount =
-                currentTime / tasks[currentTaskSelected].recordingTime;
+            Log.Error(nameof(ASATaskScreen), "No microphone; returning to the record button.");
+            isRecording = false;
+            ShowControls(Controls.Ready);
+        }
 
-            // When currentTime reaches zero, the time has run out and recording is stopped
-            if (currentTime <= 0)
+        private void StopRecording()
+        {
+            isRecording = false;
+
+            // False if the recording is empty, which must not be offered for replay or sent.
+            AudioManager audioManager = AudioManager.GetManager();
+            if (!audioManager.StopRecording())
             {
-                currentTime = 0;
-                progressBarGO.SetActive(false);
-                StopRecord();
+                ShowControls(Controls.Ready);
+                return;
+            }
+
+            ShowControls(Controls.Recorded);
+
+            // Shows the replay button once the audio has loaded. Any earlier, and a quick tap would
+            // play the previous recording.
+            StartCoroutine(audioManager.LoadAudioClip(Const.ASA_FILENAME, replayButton.gameObject));
+        }
+
+        private void CountDownRecording()
+        {
+            timeLeft -= Time.deltaTime;
+            progressBar.fillAmount = timeLeft / CurrentTask.recordingTime;
+
+            if (timeLeft <= 0)
+            {
+                StopRecording();
             }
         }
 
-        private void UpdateReplayTimer()
+        // Only shows that the recording is playing. AudioManager.LoadAudioClip gave the replay
+        // button a second listener, which plays it.
+        private void StartReplay()
         {
-            // Counts down the length of the recording, so the stop button hides when it ends
-            currentTime -= Time.deltaTime;
-            if (currentTime <= 0)
+            isReplaying = true;
+            timeLeft = AudioManager.GetManager().GetReplayClip().length;
+            stopReplayButton.gameObject.SetActive(true);
+        }
+
+        private void StopReplay()
+        {
+            AudioManager.GetManager().StopReplaying();
+            EndReplay();
+        }
+
+        private void EndReplay()
+        {
+            isReplaying = false;
+            stopReplayButton.gameObject.SetActive(false);
+        }
+
+        private void CountDownReplay()
+        {
+            timeLeft -= Time.deltaTime;
+
+            if (timeLeft <= 0)
             {
                 EndReplay();
             }
         }
 
-        private void EndReplay()
+        private void ShowControls(Controls controls)
         {
-            currentTime = 0;
-            stopReplayButtonGO.SetActive(false);
-            isReplaying = false;
+            bool showsRecording = controls == Controls.Recording;
+
+            recordButton.gameObject.SetActive(!showsRecording);
+            stopButton.gameObject.SetActive(showsRecording);
+            progressBar.gameObject.SetActive(showsRecording);
+            progressBarBackgroundGO.SetActive(showsRecording);
+
+            sendButton.gameObject.SetActive(controls == Controls.Recorded);
+
+            // Each is shown separately: one once the audio has loaded, the other while it plays.
+            replayButton.gameObject.SetActive(false);
+            stopReplayButton.gameObject.SetActive(false);
         }
 
-        /// <summary>
-        /// Returns the panel to its ready-to-record state without producing a result.
-        /// Used when a recording never started, and when it captured nothing.
-        /// </summary>
-        private void AbandonRecording()
+        private void Send()
         {
-            isRecording = false;
-            currentTime = 0f;
+            StopReplay();
 
-            progressBarBackgroundGO.SetActive(false);
-            progressBarGO.SetActive(false);
-
-            pauseButtonGO.SetActive(false);
-            pauseButtonGO.GetComponent<Button>().interactable = true;
-            recordButtonGO.SetActive(true);
-
-            // Deliberately not offered: there is no new recording behind them, and the file on
-            // disk is still the previous answer.
-            sendButtonGO.SetActive(false);
-            replayButtonGO.SetActive(false);
+            AudioManager.GetManager().GetAudioAndPost_ASA(CurrentServerTaskId, OnServerDone);
+            sendingModal.ShowSending(CurrentServerTaskId);
         }
 
-        private void OnASAPostDone(bool serverOk)
+        private void OnServerDone(bool scored)
         {
-            loadingIconGO.SetActive(false);
-
-            if (serverOk)
+            if (scored)
             {
-                resultsButtonGO.SetActive(true);
-                SetLoadingTitle(ServerNotices.LoadingCompleted());
-                return;
+                sendingModal.ShowScored();
             }
-
-            loadingModal.Dismissible = true;
-            errorTextGO.SetActive(true);
-            backButtonGO.SetActive(true);
-            SetLoadingTitle(ServerNotices.LoadingFailed());
-
-            loadingErrorHelper ??= new LocalizedTextHelper(
-                errorTextGO.GetComponent<TextMeshProUGUI>()
-            );
-            ServerNotices.Show(loadingErrorHelper, NetworkManager.GetManager().LastError);
-        }
-
-        private void SetLoadingTitle(LocalizedString message)
-        {
-            loadingTitleHelper ??= new LocalizedTextHelper(loadingTitleText);
-            loadingTitleHelper.SetText(message);
-        }
-
-        /// <summary>
-        /// Abandons a recording that is still running when the panel closes.
-        ///
-        /// Leaving mid-recording used to walk away from three things at once, and the third
-        /// one left the screen permanently unusable:
-        ///
-        ///   - The microphone stayed open. Nothing stopped it, so it kept recording behind
-        ///     the flashcards or the profile until its length ran out.
-        ///   - isRecording stayed true. Update() does not run on a disabled object, so the
-        ///     countdown froze; on returning it picked up from the stale currentTime and could
-        ///     fire StopRecord() on its own, part way through a screen the learner had just
-        ///     opened fresh.
-        ///   - The pause button stayed dead. OnRecordButtonClicked turns it off and schedules
-        ///     EnableAfterDelay to turn it back on 0.3s later - and disabling a GameObject
-        ///     kills its coroutines. Leave inside that window and the button is never
-        ///     re-enabled, so on the next recording Stop does nothing at all. That is the
-        ///     freeze: the recording runs to its full length with no way to end it early.
-        ///
-        /// The audio is deliberately discarded rather than kept. A half-finished answer the
-        /// learner walked away from is not one they meant to send.
-        /// </summary>
-        private void CancelRecording()
-        {
-            if (isRecording)
+            else
             {
-                AudioManager.GetManager().StopRecording();
-            }
-
-            isRecording = false;
-            isReplaying = false;
-            currentTime = 0f;
-
-            // Undoes the interactable=false set by OnRecordButtonClicked, whose coroutine is
-            // about to be killed. Cheap to do unconditionally, and the one line that keeps the
-            // Stop button alive.
-            if (pauseButtonGO != null)
-            {
-                pauseButtonGO.GetComponent<Button>().interactable = true;
+                sendingModal.ShowFailed(NetworkManager.GetManager().LastError);
             }
         }
 
@@ -589,6 +354,18 @@ namespace SaySuomi.Screens
 
             [Tooltip("The longest the learner can record for, in seconds.")]
             public float recordingTime = 0;
+        }
+
+        private enum Controls
+        {
+            /// <summary>Nothing is recorded yet.</summary>
+            Ready,
+
+            /// <summary>The microphone is on.</summary>
+            Recording,
+
+            /// <summary>There is an answer to listen to and send.</summary>
+            Recorded,
         }
     }
 }

@@ -24,7 +24,14 @@ namespace SaySuomi.Managers
         // polling both address the same device the whole way through.
         private string recordingDevice;
 
-        private Coroutine pendingStart;
+        // Opens the microphone, then watches it until the recording ends.
+        private Coroutine recordingRoutine;
+
+        // True from the microphone's first sample until the recording ends.
+        private bool isCapturing;
+
+        // True from saving an ASA recording until it is deleted.
+        private bool hasAsaRecording;
 
         // The replay handler this class added, and the button it went on. Kept so it can be
         // taken off again: LoadAudioClip runs once per recording, and without this each run
@@ -88,14 +95,21 @@ namespace SaySuomi.Managers
             return audioManager;
         }
 
-        /// <param name="onStarted">
-        /// Called once the microphone is actually running, or with false if it could not be
-        /// started. Worth waiting for rather than assuming: this method returns immediately
-        /// but the device does not open for another 0.3s, and a stop issued inside that gap
-        /// lands before the start it was meant to cancel - which leaves the microphone running
-        /// unattended and saves whatever the clip held beforehand.
+        /// <param name="onFailed">
+        /// Called if the microphone could not be started, or if it disappears during the
+        /// recording. Nothing is kept, so the screen must go back to its record button and not
+        /// offer a replay. Can be called before this method returns.
         /// </param>
-        public void StartRecording(int lengthSec, System.Action<bool> onStarted = null)
+        /// <param name="onStarted">
+        /// Called once the microphone is actually running. Worth waiting for rather than
+        /// assuming: this method returns immediately but the device does not open for another
+        /// 0.3s, so a stop issued inside that gap has nothing to save.
+        /// </param>
+        public void StartRecording(
+            int lengthSec,
+            System.Action onFailed,
+            System.Action onStarted = null
+        )
         {
             /*
             *   We can skip this block since we no longer require a notification sound
@@ -108,7 +122,7 @@ namespace SaySuomi.Managers
             //The new notification sound is just 0.3f long
             //Invoke(nameof(RecordSound), 0.31f);
             // audioSource.Stop();
-            pendingStart = StartCoroutine(StartRecordingSafe(lengthSec, onStarted));
+            recordingRoutine = StartCoroutine(Record(lengthSec, onFailed, onStarted));
         }
 
         /// <summary>
@@ -117,11 +131,13 @@ namespace SaySuomi.Managers
         /// </summary>
         public void CancelRecording()
         {
-            if (pendingStart != null)
+            if (recordingRoutine != null)
             {
-                StopCoroutine(pendingStart);
-                pendingStart = null;
+                StopCoroutine(recordingRoutine);
+                recordingRoutine = null;
             }
+
+            isCapturing = false;
 
             if (recordingDevice != null)
             {
@@ -197,41 +213,97 @@ namespace SaySuomi.Managers
         /// False when nothing was actually captured, in which case no file is written and the
         /// previous one is left alone.
         /// </returns>
-        ///
-        /// <remarks>
-        /// The check matters more than it looks. Microphone.Start allocates the whole
-        /// lengthSec up front and fills it as it goes, so a clip that was never recorded into
-        /// is not short - it is full-length silence. SavWav's trim does not save us either: it
-        /// walks in from each end looking for a non-zero sample, and when every sample is zero
-        /// neither loop ever breaks, so the bounds stay at the full buffer and it writes the
-        /// entire thing. That is the "maximum length empty file" - 30 seconds of nothing,
-        /// offered for replay and upload as if it were an answer.
-        ///
-        /// Microphone.GetPosition is how many samples the device has written, and it must be
-        /// read before Microphone.End because stopping the device resets it to zero.
-        /// </remarks>
         public bool StopRecording()
         {
-            int captured = Microphone.GetPosition(recordingDevice);
-            bool wasRecording = Microphone.IsRecording(recordingDevice);
-
-            Microphone.End(recordingDevice);
-
-            if (audioSource.clip == null || !wasRecording || captured <= 0)
+            if (!FinishRecording())
             {
-                Log.Warning(
-                    nameof(AudioManager),
-                    "Nothing was recorded - not saving. "
-                        + $"clip={(audioSource.clip == null ? "null" : "present")}, "
-                        + $"wasRecording={wasRecording}, capturedSamples={captured}."
-                );
                 return false;
+            }
+
+            SavWav.Save(Const.ASA_FILENAME, audioSource.clip, trim: true);
+            hasAsaRecording = true;
+            return true;
+        }
+
+        /// <summary>Ends the recording. The audio stays in memory, ready to send or save.</summary>
+        ///
+        /// <returns>
+        /// False when nothing was captured. The clip must not be used then: it is missing, still
+        /// holds the previous recording, or is full-length silence.
+        /// </returns>
+        public bool FinishRecording()
+        {
+            bool hasCaptured = isCapturing && audioSource.clip != null;
+
+            // Read before the microphone is stopped, because stopping resets it to zero.
+            int captured = hasCaptured ? Microphone.GetPosition(recordingDevice) : 0;
+
+            CancelRecording();
+
+            if (!hasCaptured)
+            {
+                Log.Warning(nameof(AudioManager), "Nothing was recorded - not saving.");
+                return false;
+            }
+
+            // Also zero once the clip is full, when the device stops by itself.
+            if (captured <= 0)
+            {
+                captured = audioSource.clip.samples;
             }
 
             DiscardMicWarmUp(audioSource.clip, captured);
 
-            SavWav.Save(Const.ASA_FILENAME, audioSource.clip, trim: true);
+            // A muted or blocked microphone can still deliver samples, all of them silent.
+            if (!SavWav.HasSound(audioSource.clip))
+            {
+                Log.Warning(
+                    nameof(AudioManager),
+                    $"Only silence was recorded - not saving. capturedSamples={captured}."
+                );
+                return false;
+            }
+
             return true;
+        }
+
+        /// <summary>
+        /// Deletes the last ASA recording, both the file and the audio in memory. Only when the
+        /// learner leaves the task, because until then they can listen to it or send it again.
+        /// </summary>
+        public void DeleteAsaRecording()
+        {
+            audioSource.Stop();
+
+            // Without one, the clips belong to Freestyle, which still offers them for replay.
+            if (hasAsaRecording)
+            {
+                Destroy(audioSource.clip);
+                audioSource.clip = null;
+
+                Destroy(replayClip);
+                replayClip = null;
+
+                hasAsaRecording = false;
+            }
+
+            // Always, because the app may have been closed before it could delete the last one.
+            string path = System.IO.Path.Combine(
+                Application.persistentDataPath,
+                Const.ASA_FILENAME + ".wav"
+            );
+
+            try
+            {
+                System.IO.File.Delete(path);
+            }
+            catch (System.Exception exception)
+                when (exception is System.IO.IOException or System.UnauthorizedAccessException)
+            {
+                // Leaving the task matters more, and the next recording overwrites the file.
+                Log.Warning(nameof(AudioManager), "Could not delete the ASA recording.");
+                Log.Exception(exception);
+            }
         }
 
         public IEnumerator LoadAudioClip(string filename, GameObject replayButtonGO)
@@ -333,15 +405,19 @@ namespace SaySuomi.Managers
             clip.SetData(silence, 0);
         }
 
-        private IEnumerator StartRecordingSafe(int lengthSec, System.Action<bool> onStarted)
+        private IEnumerator Record(int lengthSec, System.Action onFailed, System.Action onStarted)
         {
             audioSource.Stop();
 
-            yield return new WaitForSeconds(0.3f);
+            // Without a microphone there is nothing to wait for, so RecordSound fails at once.
+            if (CanRecord())
+            {
+                yield return new WaitForSeconds(0.3f);
+            }
 
             if (!RecordSound(lengthSec))
             {
-                onStarted?.Invoke(false);
+                onFailed?.Invoke();
                 yield break;
             }
 
@@ -367,14 +443,44 @@ namespace SaySuomi.Managers
                     Log.Info(nameof(AudioManager), $"Microphone: '{recordingDevice}'");
 
                     Microphone.End(recordingDevice);
-                    onStarted?.Invoke(false);
+                    onFailed?.Invoke();
                     yield break;
                 }
 
                 yield return null;
             }
 
-            onStarted?.Invoke(true);
+            isCapturing = true;
+            onStarted?.Invoke();
+
+            // The microphone can still disappear, for example when a headset is unplugged or the
+            // permission is taken back. Watched until the clip is full, when the position stops
+            // moving anyway.
+            float clipFullAt = Time.realtimeSinceStartup + lengthSec;
+            int lastPosition = Microphone.GetPosition(recordingDevice);
+
+            while (true)
+            {
+                yield return new WaitForSecondsRealtime(Const.MIC_CHECK_INTERVAL_SECS);
+
+                if (Time.realtimeSinceStartup >= clipFullAt)
+                {
+                    yield break;
+                }
+
+                int position = Microphone.GetPosition(recordingDevice);
+                if (!CanRecord() || position == lastPosition)
+                {
+                    break;
+                }
+
+                lastPosition = position;
+            }
+
+            Log.Error(nameof(AudioManager), "The microphone disappeared during the recording.");
+            isCapturing = false;
+            Microphone.End(recordingDevice);
+            onFailed?.Invoke();
         }
 
         /// <returns>True only if the microphone is now running.</returns>

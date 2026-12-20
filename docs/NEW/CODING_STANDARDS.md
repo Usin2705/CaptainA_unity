@@ -189,7 +189,7 @@ private Toggle consentReadToggle;
 
 // Public, but only used while the app runs, so it stays out of the Inspector.
 [System.NonSerialized]
-public int currentTaskSelected = -1;
+public int selectedOption = -1;
 ```
 
 ## Comments

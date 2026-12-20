@@ -395,6 +395,12 @@ namespace SaySuomi.Screens
             currentTime = 0;
             countdownGO.SetActive(false);
 
+            if (!AudioManager.GetManager().FinishRecording())
+            {
+                AbandonRecording();
+                return;
+            }
+
             // Once timer finish, call the external method to stop the recording
             // and wait for the audio to be processed (coroutine) and then enable the replay button
             StartCoroutine(StopRecordingAndProcessAudio());
@@ -487,10 +493,25 @@ namespace SaySuomi.Screens
             transcript = TextUtils.SantinizeText(transcript).ToLower();
             Log.Info(nameof(FreestyleScreen), "Sanitized Transcript: " + transcript);
 
-            // Start recording
-            AudioManager.GetManager().StartRecording(Const.MAX_REC_TIME);
-
+            // Before recording starts, because a missing microphone abandons it straight away.
             StartTimer();
+
+            AudioManager.GetManager().StartRecording(Const.MAX_REC_TIME, AbandonRecording);
+        }
+
+        /// <summary>
+        /// Goes back to the record button without a result, because there was no microphone or it
+        /// captured nothing.
+        /// </summary>
+        private void AbandonRecording()
+        {
+            currentTime = 0;
+            countdownGO.SetActive(false);
+            recordButtonGO.SetActive(true);
+
+            // Both play a recording, and the only one left is the previous attempt.
+            replayButtonGO.SetActive(false);
+            detailButtonGO.SetActive(false);
         }
 
         private void ResetWaitIcon()

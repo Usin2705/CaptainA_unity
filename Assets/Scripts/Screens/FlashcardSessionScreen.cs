@@ -452,6 +452,12 @@ namespace SaySuomi.Screens
         // maybe consider to merge both code into 1
         public void OnFinnishTimer()
         {
+            if (!AudioManager.GetManager().FinishRecording())
+            {
+                AbandonRecording();
+                return;
+            }
+
             // Maybe this won't cut the recording abruptly
             // by delay the microphone end by 0.5sec
             StartCoroutine(DelayPost());
@@ -595,14 +601,29 @@ namespace SaySuomi.Screens
             }
             else
             {
-                progressBarGO.SetActive(true);
-                // Start recording
-                AudioManager.GetManager().StartRecording(Const.MAX_REC_TIME);
-
                 // Start the timer
                 // Should not use invoke or delay as it will cause the timer to be inaccurate
+                // Before recording starts, because a missing microphone abandons it straight away.
                 StartTimer();
+
+                AudioManager.GetManager().StartRecording(Const.MAX_REC_TIME, AbandonRecording);
             }
+        }
+
+        /// <summary>
+        /// Goes back to the record button without a result, because there was no microphone or it
+        /// captured nothing.
+        /// </summary>
+        private void AbandonRecording()
+        {
+            currentTime = 0;
+            progressBarGO.SetActive(false);
+            recordButtonGO.SetActive(true);
+
+            // The only recording left is the previous attempt. Cleared as well as hidden, because
+            // the score details offer it too.
+            replayClip = null;
+            replayButtonGO.SetActive(false);
         }
 
         private void OnAutoPlayToggle(bool isAutoPlay)

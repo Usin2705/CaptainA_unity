@@ -230,3 +230,9 @@ handles back.
 Put cleanup in `OnDisable`, which runs on every way of leaving a screen, including tab
 changes. Any screen that records audio must cancel the recording there. If a back press
 should do something other than close the screen, override `HandleBack` and return true.
+
+## Recording audio
+
+`AudioManager.StartRecording` calls `onFailed` when there is no microphone, or when it disappears
+during the recording. `FinishRecording` returns false when nothing was captured. In both cases, go
+back to the record button, and do not send the audio or offer a replay.

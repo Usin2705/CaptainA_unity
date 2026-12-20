@@ -177,6 +177,9 @@ public static class Const
     // record, and the only cost of waiting is the moment before Stop becomes live.
     public const float MIC_START_TIMEOUT_SECS = 1f;
 
+    // How often to check, during a recording, that the microphone is still delivering samples.
+    public const float MIC_CHECK_INTERVAL_SECS = 1f;
+
     // How much of the front of the recording to throw away once it is over. Waiting for
     // the first sample proves the device is running but says nothing about the quality of
     // what it produced getting there, so the head is discarded outright. Recording begins

@@ -22,5 +22,11 @@ namespace SaySuomi.Modals
                 icon.Rotate(0, 0, DegreesPerSecond * Time.unscaledDeltaTime, Space.Self);
             }
         }
+
+        /// <summary>Shows the spinning icon while waiting, or hides it once there is a reply.</summary>
+        protected void ShowIcon(bool isWaiting)
+        {
+            icon.gameObject.SetActive(isWaiting);
+        }
     }
 }

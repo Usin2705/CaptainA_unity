@@ -46,24 +46,27 @@ A panel event says _which_ panel and _what it shows_; the manager adds `active`.
 - `PanelEventWatcher.Attach(go, () => new LoadingModalToggled(id))` reports a script-less
   popup from its own enable/disable.
 - `ScrollDepthReporter.Attach(scrollRect, depth => ...)` reports scroll depth once a
-  learner's scroll comes to rest (0 = top, 1 = bottom). Programmatic resets do not count.
+  learner's scroll comes to rest (0 = top, 1 = bottom). Programmatic resets do not count, and
+  nothing is reported while the content fits on the screen.
 
 ## Events
 
-| Event                          | Properties                           | Call                                              |
-| ------------------------------ | ------------------------------------ | ------------------------------------------------- |
-| `asa_session_started`          | –                                    | `UserEvents.StartSession()`                       |
-| `asa_session_ended`            | `reason`: quit/timeout/error         | `UserEvents.EndSession(reason)`                   |
-| `task_selection_panel_toggled` | `active`                             | `PanelOpened(new TaskSelectionPanelToggled())`    |
-| `profile_panel_toggled`        | `active`                             | `PanelOpened(new ProfilePanelToggled())`          |
-| `task_panel_toggled`           | `active`, `task_id`                  | `PanelOpened(new TaskPanelToggled(id))`           |
-| `loading_modal_toggled`        | `active`, `task_id`                  | `PanelOpened(new LoadingModalToggled(id))`        |
-| `feedback_panel_toggled`       | `active`, `task_id`, `assessment_id` | `PanelOpened(new FeedbackPanelToggled(id, aid))`  |
-| `info_modal_toggled`           | `active`, `task_id`                  | `PanelOpened(new InfoModalToggled(id))`           |
-| `dimension_modal_toggled`      | `active`, `task_id`, `dimension`     | `PanelOpened(new DimensionModalToggled(id, dim))` |
-| `mic_button_clicked`           | `button_id`, `task_id`               | `Track(new MicButtonClicked(button, id))`         |
-| `profile_panel_scrolled`       | `depth`                              | `Track(new ProfilePanelScrolled(depth))`          |
-| `feedback_panel_scrolled`      | `depth`, `task_id`                   | `Track(new FeedbackPanelScrolled(depth, id))`     |
+| Event                           | Properties                           | Call                                              |
+| ------------------------------- | ------------------------------------ | ------------------------------------------------- |
+| `asa_session_started`           | –                                    | `UserEvents.StartSession()`                       |
+| `asa_session_ended`             | `reason`: quit/timeout/error         | `UserEvents.EndSession(reason)`                   |
+| `task_selection_panel_toggled`  | `active`                             | `PanelOpened(new TaskSelectionPanelToggled())`    |
+| `profile_panel_toggled`         | `active`                             | `PanelOpened(new ProfilePanelToggled())`          |
+| `task_panel_toggled`            | `active`, `task_id`                  | `PanelOpened(new TaskPanelToggled(id))`           |
+| `loading_modal_toggled`         | `active`, `task_id`                  | `PanelOpened(new LoadingModalToggled(id))`        |
+| `feedback_panel_toggled`        | `active`, `task_id`, `assessment_id` | `PanelOpened(new FeedbackPanelToggled(id, aid))`  |
+| `info_modal_toggled`            | `active`, `task_id`                  | `PanelOpened(new InfoModalToggled(id))`           |
+| `dimension_modal_toggled`       | `active`, `task_id`, `dimension`     | `PanelOpened(new DimensionModalToggled(id, dim))` |
+| `mic_button_clicked`            | `button_id`, `task_id`               | `Track(new MicButtonClicked(button, id))`         |
+| `task_selection_panel_scrolled` | `depth`                              | `Track(new TaskSelectionPanelScrolled(depth))`    |
+| `task_panel_scrolled`           | `depth`, `task_id`                   | `Track(new TaskPanelScrolled(depth, id))`         |
+| `profile_panel_scrolled`        | `depth`                              | `Track(new ProfilePanelScrolled(depth))`          |
+| `feedback_panel_scrolled`       | `depth`, `task_id`                   | `Track(new FeedbackPanelScrolled(depth, id))`     |
 
 `task_id` is the server id (1-based): use `ASATaskScreen.CurrentServerTaskId`, not the array index.
 
@@ -112,15 +115,18 @@ To add an event: copy the closest struct in `UserEventModels.cs`, change `Name`,
 - **Task panel:** open in `ASATaskScreen.DisplayTask`, because `OnEnable` runs before the task is
   known, and close in `OnDisable`. It is also disabled while results cover it, so
   `task_panel_toggled` closes when results open. Results never return to the task screen.
-- **Mic:** `Track(...)` in `OnRecordButtonClicked`, `OnReplayButtonClicked` and the Stop button's
-  handler. Only taps count, so not in `StopRecord`: the timer running out and back also call it.
+- **Mic:** `TrackMicButton(...)` in the click handlers of the record, stop and replay buttons in
+  `ASATaskScreen`. Only taps count, so not in `StopRecording`: the timer running out and back also
+  call it.
 - **Results:** `FeedbackPanelToggled` first in `ASAResultsScreen.OnEnable`, so the results open
   before the info popup that can appear on top of them.
-- **Popups:** `PanelEventWatcher` on `TaskSendingModal`, and on the info and dimension popups in
-  `ASAResultsScreen.Bind`, alongside their `ModalScreen`. Ids come from `NetworkManager.Assessment`, and the
-  popup index is the score order, which `ScoreDimension` follows.
-- **Scroll:** `ScrollDepthReporter` on the results ScrollView and the profile screen's own
-  ScrollRect.
+- **Popups:** `PanelEventWatcher` on `TaskSendingModal`, which adds its own, and on the info and
+  dimension popups in `ASAResultsScreen.Bind`, alongside their `ModalScreen`. Ids come from
+  `NetworkManager.Assessment`, and the popup index is the score order, which `ScoreDimension`
+  follows.
+- **Scroll:** `ScrollDepthReporter` on the results ScrollView, on the task text's scroll view,
+  and on the task list's and the profile screen's own ScrollRect. Not on the background form,
+  which is open before consent is sent and the session starts.
 - **Timeout:** `ASATaskListScreen.Bind` subscribes to `UserEvents.SessionTimedOut`, and
   `OnDestroy` unsubscribes. Not in `OnEnable`, because `OnDisable` would stop listening while a
   task covers the task list. The handler selects Home, which closes everything in the

@@ -11,6 +11,9 @@ namespace SaySuomi.Screens
 {
     public class ScoreDetailScreen : AppScreen
     {
+        // Just under 1, the top, so a bounce settling there does not count as scrolling.
+        private const float ScrolledBelow = 0.999f;
+
         [Header("Prefab")]
         [Tooltip("The ListDetailPanel prefab.")]
         [SerializeField]
@@ -295,7 +298,7 @@ namespace SaySuomi.Screens
         {
             // Log.Info(nameof(ScoreDetailScreen), value.y);
             // Scroll down
-            if (value.y < 1.0f && !isScrolledUp && value.y != 0.0f)
+            if (value.y < ScrolledBelow && !isScrolledUp && value.y != 0.0f)
             {
                 isScrolledUp = true;
                 if (warningNo == 0)

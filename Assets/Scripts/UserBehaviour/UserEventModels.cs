@@ -363,6 +363,48 @@ namespace SaySuomi.UserBehaviour
             json.String("button_id", Button.ToWire()).Int("task_id", TaskId);
     }
 
+    /// <summary><c>task_selection_panel_scrolled</c>: depth 0 = top, 1 = bottom.</summary>
+    public readonly struct TaskSelectionPanelScrolled : IInteractionEvent
+    {
+        /// <summary>Creates the event for a scroll at rest.</summary>
+        public TaskSelectionPanelScrolled(float depth) => Depth = depth;
+
+        public float Depth { get; }
+
+        public string Name => "task_selection_panel_scrolled";
+
+        /// <summary>Checks <c>depth</c>.</summary>
+        public string? Validate() => EventRules.Depth(Depth);
+
+        /// <summary>Writes <c>depth</c>, rounded to 3 decimals. Finer is noise.</summary>
+        public void WriteProperties(JsonWriter json) => json.Number("depth", Math.Round(Depth, 3));
+    }
+
+    /// <summary><c>task_panel_scrolled</c>: depth 0 = top, 1 = bottom.</summary>
+    public readonly struct TaskPanelScrolled : IInteractionEvent
+    {
+        /// <summary>Creates the event for a scroll at rest on the text of a task.</summary>
+        public TaskPanelScrolled(float depth, int taskId)
+        {
+            Depth = depth;
+            TaskId = taskId;
+        }
+
+        public float Depth { get; }
+
+        public int TaskId { get; }
+
+        public string Name => "task_panel_scrolled";
+
+        /// <summary>Checks <c>depth</c> and <c>task_id</c>.</summary>
+        public string? Validate() =>
+            EventRules.Depth(Depth) ?? EventRules.ServerId("task_id", TaskId);
+
+        /// <summary>Writes <c>depth</c> (3 decimals) and <c>task_id</c>.</summary>
+        public void WriteProperties(JsonWriter json) =>
+            json.Number("depth", Math.Round(Depth, 3)).Int("task_id", TaskId);
+    }
+
     /// <summary><c>profile_panel_scrolled</c>: depth 0 = top, 1 = bottom.</summary>
     public readonly struct ProfilePanelScrolled : IInteractionEvent
     {

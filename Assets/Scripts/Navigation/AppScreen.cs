@@ -73,6 +73,7 @@ namespace SaySuomi.Navigation
 
             bound = true;
             MissingReferences.Report(this);
+            ScrollToTopOnOpen.AddTo(this);
             Bind();
         }
 

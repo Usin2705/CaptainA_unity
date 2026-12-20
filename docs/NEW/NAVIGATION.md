@@ -31,6 +31,7 @@ below are in `SaySuomi.Navigation`, apart from `LoadingModal` in `SaySuomi.Modal
 | `EdgeFade`          | Fades out the bottom edge of a scroll view.                                     |
 | `ScreenBackButton`  | Adds a back button to screens that have none. See [Back](#back).                |
 | `SafeAreaTop`       | Keeps a header clear of the status bar. See [Wiring](WIRING.md#status-bar).     |
+| `ScrollToTopOnOpen` | Starts every scroll view at the top. `AppScreen` adds it.                       |
 
 ## Layers
 
@@ -46,6 +47,9 @@ every layer, so it is never covered: see [Tabs](#tabs).
 
 Screens are hidden with `SetActive`, not by disabling their Canvas. They rely on
 `OnEnable` and `OnDisable` to load data, cancel recordings and remove listeners.
+
+Every scroll view starts at the top each time its screen or modal is shown, including when back
+reveals a hidden screen. One that stayed active under an overlay or a modal keeps its place.
 
 ## The stack
 

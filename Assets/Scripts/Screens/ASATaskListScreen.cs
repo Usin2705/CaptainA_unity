@@ -71,6 +71,11 @@ namespace SaySuomi.Screens
 
             overallQuestion.Changed += UpdateSendButton;
             UpdateSendButton();
+
+            ScrollDepthReporter.Attach(
+                GetComponent<ScrollRect>(),
+                depth => UserEvents.Track(new TaskSelectionPanelScrolled(depth))
+            );
         }
 
         private void OnEnable()

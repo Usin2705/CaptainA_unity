@@ -12,6 +12,7 @@ namespace SaySuomi.UserBehaviour
     /// Reports the depth of a ScrollRect once a user scroll comes to rest.
     ///
     /// Only drags and wheel scrolls count, not programmatic resets (e.g. FeedbackPanel.ScrollToTop).
+    /// Nothing is reported while the content fits, because it can only bounce.
     /// Lives on the GameObject of the ScrollRect so it receives the same drag events.
     /// </summary>
     /// <example>
@@ -107,7 +108,15 @@ namespace SaySuomi.UserBehaviour
                 return;
             }
 
-            if (!IsSettled(scrollRect))
+            // Unity gives 0 or 1 here, depending on the direction of the bounce.
+            float scrollable = ScrollableHeight(scrollRect);
+            if (scrollable <= 0f)
+            {
+                isArmed = false;
+                return;
+            }
+
+            if (!IsSettled(scrollRect, scrollable))
             {
                 lastMovedAt = Time.unscaledTime;
                 return;
@@ -133,19 +142,18 @@ namespace SaySuomi.UserBehaviour
             report?.Invoke(depth);
         }
 
-        // Waiting for the speed to reach zero takes seconds of invisible creep after a flick.
-        static bool IsSettled(ScrollRect scrollRect)
+        static float ScrollableHeight(ScrollRect scrollRect)
         {
             RectTransform viewport =
                 scrollRect.viewport != null
                     ? scrollRect.viewport
                     : (RectTransform)scrollRect.transform;
-            float scrollable = scrollRect.content.rect.height - viewport.rect.height;
-            if (scrollable <= 0f)
-            {
-                return true;
-            }
+            return scrollRect.content.rect.height - viewport.rect.height;
+        }
 
+        // Waiting for the speed to reach zero takes seconds of invisible creep after a flick.
+        static bool IsSettled(ScrollRect scrollRect, float scrollable)
+        {
             // Inertia decays exponentially, so the travel left is speed / -ln(decelerationRate).
             float remainingTravel =
                 Mathf.Abs(scrollRect.velocity.y) / -Mathf.Log(scrollRect.decelerationRate);
