@@ -60,7 +60,6 @@ namespace SaySuomi.Navigation
             home = Get<HomeScreen>();
 
             BindAllScreens(found);
-            AddBackButtons();
 
             foreach (AppScreen screen in found)
             {
@@ -488,19 +487,6 @@ namespace SaySuomi.Navigation
                         screen
                     );
                     Log.Exception(exception, screen);
-                }
-            }
-        }
-
-        private void AddBackButtons()
-        {
-            GameObject template = Get<ASATaskScreen>().BackButtonTemplate;
-
-            foreach (AppScreen screen in screens.Values)
-            {
-                if (screen.ShowsBackButton)
-                {
-                    ScreenBackButton.AddTo(screen, template);
                 }
             }
         }

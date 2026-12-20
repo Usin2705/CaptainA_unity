@@ -31,7 +31,6 @@ below are in `SaySuomi.Navigation`, apart from `LoadingModal` in `SaySuomi.Modal
 | `EdgeFade`          | Fades out the top or bottom edge of a scroll view.                              |
 | `PopIn`             | Grows an object into view each time it is shown.                                |
 | `Spin`              | Turns an icon while the app waits for the server.                               |
-| `ScreenBackButton`  | Adds a back button to screens that have none. See [Back](#back).                |
 | `SafeAreaTop`       | Keeps a header clear of the status bar. See [Wiring](WIRING.md#status-bar).     |
 | `ScrollToTopOnOpen` | Starts every scroll view at the top. `AppScreen` adds it.                       |
 
@@ -184,11 +183,6 @@ task it covers.
 
 iPhones have no back key, so every screen needs a visible way back: a back arrow on the left, or on
 an overlay an X on the right, because it closes over a screen that stayed open. Both call `Back`.
-
-A screen with no back
-control of its own overrides `ShowsBackButton` to return true. At launch, `Navigator` adds a copy
-of the task screen's back button to the top-left of its header, which calls `Back`, and moves it
-below a tall status bar. Only NumberGame uses this.
 
 ## Tabs
 

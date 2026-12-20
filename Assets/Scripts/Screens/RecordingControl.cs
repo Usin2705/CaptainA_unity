@@ -2,7 +2,6 @@ using System;
 using SaySuomi.Managers;
 using SaySuomi.Utils;
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace SaySuomi.Screens
 {
@@ -19,10 +18,7 @@ namespace SaySuomi.Screens
         // could fill up before the countdown ends. The unused part is silent and gets trimmed.
         private const int SpareSeconds = 1;
 
-        private readonly GameObject recordButton;
-        private readonly Button stopButton;
-        private readonly Image countdown;
-        private readonly GameObject[] shownWhileRecording;
+        private readonly Recorder recorder;
         private readonly Action onRecorded;
         private readonly Action onFailed;
 
@@ -32,21 +28,6 @@ namespace SaySuomi.Screens
         // False until the microphone runs, so that the learner gets the whole countdown to speak.
         private bool isCountingDown;
 
-        /// <summary>For screens that use the Recorder prefab.</summary>
-        public RecordingControl(Recorder recorder, Action onRecorded, Action onFailed)
-            : this(
-                recorder.RecordButton.gameObject,
-                recorder.StopButton,
-                recorder.Ring,
-                new[] { recorder.Countdown },
-                onRecorded,
-                onFailed
-            ) { }
-
-        /// <summary>For screens that still have their own recording objects.</summary>
-        /// <param name="stopButton">Null if only the countdown ends a recording.</param>
-        /// <param name="countdown">A filled image that empties as the time runs out.</param>
-        /// <param name="shownWhileRecording">Replaces the record button during a recording.</param>
         /// <param name="onRecorded">
         /// Called when there is audio to use. The record button stays hidden until the screen calls
         /// <see cref="ShowRecordButton"/>.
@@ -55,19 +36,9 @@ namespace SaySuomi.Screens
         /// Called when there is no microphone, or it captured nothing. The record button shows
         /// again by then.
         /// </param>
-        public RecordingControl(
-            GameObject recordButton,
-            Button stopButton,
-            Image countdown,
-            GameObject[] shownWhileRecording,
-            Action onRecorded,
-            Action onFailed
-        )
+        public RecordingControl(Recorder recorder, Action onRecorded, Action onFailed)
         {
-            this.recordButton = recordButton;
-            this.stopButton = stopButton;
-            this.countdown = countdown;
-            this.shownWhileRecording = shownWhileRecording;
+            this.recorder = recorder;
             this.onRecorded = onRecorded;
             this.onFailed = onFailed;
         }
@@ -91,10 +62,12 @@ namespace SaySuomi.Screens
             isCountingDown = false;
             IsRecording = true;
 
-            countdown.fillAmount = 1f;
-            recordButton.SetActive(false);
-            ShowRecordingObjects(true);
-            SetStoppable(false);
+            recorder.Ring.fillAmount = 1f;
+            recorder.RecordButton.gameObject.SetActive(false);
+            recorder.Countdown.SetActive(true);
+
+            // Until the microphone runs there is nothing to keep.
+            recorder.StopButton.interactable = false;
 
             // Last, because a missing microphone calls Fail straight away.
             AudioManager
@@ -105,7 +78,7 @@ namespace SaySuomi.Screens
                     onStarted: () =>
                     {
                         isCountingDown = true;
-                        SetStoppable(true);
+                        recorder.StopButton.interactable = true;
                     }
                 );
         }
@@ -118,7 +91,7 @@ namespace SaySuomi.Screens
             }
 
             timeLeft -= Time.deltaTime;
-            countdown.fillAmount = timeLeft / length;
+            recorder.Ring.fillAmount = timeLeft / length;
 
             if (timeLeft <= 0)
             {
@@ -165,7 +138,7 @@ namespace SaySuomi.Screens
 
         public void ShowRecordButton()
         {
-            recordButton.SetActive(true);
+            recorder.RecordButton.gameObject.SetActive(true);
         }
 
         private void Fail()
@@ -179,24 +152,7 @@ namespace SaySuomi.Screens
         {
             IsRecording = false;
             isCountingDown = false;
-            ShowRecordingObjects(false);
-        }
-
-        // Until the microphone runs there is nothing to keep.
-        private void SetStoppable(bool canStop)
-        {
-            if (stopButton != null)
-            {
-                stopButton.interactable = canStop;
-            }
-        }
-
-        private void ShowRecordingObjects(bool show)
-        {
-            foreach (GameObject item in shownWhileRecording)
-            {
-                item.SetActive(show);
-            }
+            recorder.Countdown.SetActive(false);
         }
     }
 }

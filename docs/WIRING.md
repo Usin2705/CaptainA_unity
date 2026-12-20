@@ -12,7 +12,7 @@ objects go in the scene, see [Hierarchy](HIERARCHY.md).
 | --------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | Child object or component   | A `[SerializeField]` field, assigned in the Inspector                                                            |
 | Button click                | `ButtonWiring.Replace(button, Handler)` once, in `Bind`                                                          |
-| Back control                | Your own button calling `Navigator.Back`, or override `ShowsBackButton` to get the shared one                    |
+| Back control                | The `BackButton` prefab, calling `Navigator.Back`                                                                |
 | Localized text              | `new LocalizedString(table, key)`                                                                                |
 | Another screen              | Ask `Navigator` by type. Never hold a reference to a screen.                                                     |
 | Screen layer                | Override `Layer`                                                                                                 |
@@ -47,6 +47,7 @@ so a migrated button cannot fire twice and its entries do not have to be cleared
 - `FlashcardDeck`: its deck file name, whether it is the secret deck, and its texts,
   progress bar and buttons. `StudyDeck` loads the deck, counts what is left for today and queues it
 - `OptionRow` and `RatingOption`: the value a toggle sends to the server
+- `DifficultyButton`: its difficulty, and its colours while selected
 - `GradeButton`: its grade, and the text that shows when the card comes back
 - `ModalDim`: its colour and transparency, on its `Image`, which also needs Raycast Target on, so that
   it blocks taps below and a tap on it goes back
@@ -77,6 +78,7 @@ prefab reaches every screen:
 | `SecondaryButton`  | `Buttons`    | Any other action                                                                              |
 | `DangerButton`     | `Buttons`    | Deleting something                                                                            |
 | `TaskButton`       | `Buttons`    | A wide button in a list, such as the ASA tasks                                                |
+| `DifficultyButton` | `Buttons`    | One difficulty of the number game. Blue while selected.                                       |
 | `Recorder`         | `Buttons`    | The record button, and the countdown with its stop button                                     |
 | `BackButton`       | `Buttons`    | The round back arrow, top-left on a `Screen` layer entry                                      |
 | `CloseButton`      | `Buttons`    | The round X, top-right on an overlay. A variant of `BackButton`.                              |
@@ -203,8 +205,7 @@ Use one [RecordingControl](../Assets/Scripts/Screens/RecordingControl.cs) per sc
 `AudioManager.StartRecording`. It swaps the record button for the countdown, which starts once the
 microphone runs, and brings the button back when a recording fails.
 
-1. Add the `Recorder` prefab to the screen, and create the control with it in `Bind`. The number game
-   still passes its own objects instead, and has no stop button.
+1. Add the `Recorder` prefab to the screen, and create the control with it in `Bind`.
 2. Call `Begin` from the record button, `Stop` from the stop button, `Tick` from `Update`, and `Cancel`
    from `OnDisable`. Also call `Cancel` when the text to read changes during a recording.
 3. In `onRecorded`, use the audio, then call `ShowRecordButton` when the learner may record again.

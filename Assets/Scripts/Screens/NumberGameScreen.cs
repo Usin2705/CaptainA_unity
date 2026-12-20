@@ -1,149 +1,67 @@
-using System.Collections;
+using System;
 using SaySuomi.CoreTypes;
-using SaySuomi.Diagnostics;
 using SaySuomi.Managers;
 using SaySuomi.Navigation;
 using SaySuomi.Utils;
-using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace SaySuomi.Screens
 {
+    /// <summary>
+    /// The learner reads a random number aloud and gets a score for each digit. This class draws the
+    /// numbers and runs the recording.
+    /// </summary>
     public class NumberGameScreen : AppScreen
     {
-        [Header("Number")]
-        [Tooltip("Holds the text showing the number.")]
         [SerializeField]
-        private GameObject numberLabelGO;
-
-        [Tooltip("Picks a new number.")]
-        [SerializeField]
-        private Button newButton;
-
-        [Header("Difficulty")]
-        [SerializeField]
-        private Toggle easyToggle;
+        private Button backButton;
 
         [SerializeField]
-        private Toggle mediumToggle;
+        private DifficultyButton[] difficultyButtons;
 
         [SerializeField]
-        private Toggle hardToggle;
+        private NumberCard card;
 
         [SerializeField]
-        private Toggle rankToggle;
+        private Button newNumberButton;
 
         [Header("Recording")]
         [SerializeField]
-        private GameObject recordButtonGO;
+        private Recorder recorder;
 
+        [Tooltip("Replaces the record button while waiting for the server.")]
         [SerializeField]
-        private GameObject progressBarGO;
+        private GameObject waitIcon;
 
-        [SerializeField]
-        private GameObject replayButtonGO;
-
-        [SerializeField]
-        private GameObject errorTextGO;
-
-        private NGTaskType taskType = NGTaskType.EASY;
-
-        private AudioClip replayClip;
-
-        private float recordingTime = Const.MAX_REC_NUMBERGAME_EASY;
-
+        private NGTaskType taskType;
         private RecordingControl recording;
 
-        public override bool ShowsBackButton => true;
-
-        private TextMeshProUGUI NumberText =>
-            numberLabelGO.GetComponentInChildren<TextMeshProUGUI>();
-
-        // Read from the label, without the colours a result gives it.
-        private string ShownNumber => TextUtils.RemoveColorTag(NumberText.text);
+        // Goes up when a recording is replaced or no longer needed, so that its score and replay are
+        // dropped if they arrive later.
+        private int attempt;
 
         protected override void Bind()
         {
             recording = new RecordingControl(
-                recordButtonGO,
-                stopButton: null,
-                countdown: progressBarGO.GetComponent<Image>(),
-                shownWhileRecording: new[] { progressBarGO },
+                recorder,
                 onRecorded: OnRecorded,
-                onFailed: OnRecordingFailed
+                onFailed: card.DropReplay
             );
 
+            card.Bind();
+            foreach (DifficultyButton difficultyButton in difficultyButtons)
+            {
+                difficultyButton.Bind(OnDifficultyTapped);
+            }
+
+            ButtonWiring.Replace(backButton, () => Navigator.GetManager().Back());
+            ButtonWiring.Replace(newNumberButton, DrawNumber);
+            ButtonWiring.Replace(recorder.StopButton, recording.Stop);
             ButtonWiring.Replace(
-                recordButtonGO.GetComponent<Button>(),
-                () => recording.Begin(recordingTime)
+                recorder.RecordButton,
+                () => recording.Begin(SecondsToRecord(taskType))
             );
-            ButtonWiring.Replace(
-                replayButtonGO.GetComponent<Button>(),
-                () => AudioManager.GetManager().PlayAudioClip(replayClip)
-            );
-            ButtonWiring.Replace(newButton, OnNewButtonClick);
-        }
-
-        private void OnEnable()
-        {
-            Log.Info(nameof(NumberGameScreen), "OnEnable()");
-
-            // Still hidden if the learner left while the replay was loading.
-            recording.ShowRecordButton();
-
-            if (taskType == NGTaskType.EASY)
-            {
-                recordingTime = Const.MAX_REC_NUMBERGAME_EASY;
-            }
-            else if (taskType == NGTaskType.MEDIUM)
-            {
-                recordingTime = Const.MAX_REC_NUMBERGAME_MEDIUM;
-            }
-            else if (taskType == NGTaskType.HARD)
-            {
-                recordingTime = Const.MAX_REC_NUMBERGAME_HARD;
-            }
-            else if (taskType == NGTaskType.RANK)
-            {
-                recordingTime = Const.MAX_REC_NUMBERGAME_RANK;
-            }
-        }
-
-        private void Start()
-        {
-            // Add listeners
-            easyToggle.onValueChanged.AddListener(
-                (isOn) =>
-                {
-                    if (isOn)
-                        SetTaskType(NGTaskType.EASY);
-                }
-            );
-            mediumToggle.onValueChanged.AddListener(
-                (isOn) =>
-                {
-                    if (isOn)
-                        SetTaskType(NGTaskType.MEDIUM);
-                }
-            );
-            hardToggle.onValueChanged.AddListener(
-                (isOn) =>
-                {
-                    if (isOn)
-                        SetTaskType(NGTaskType.HARD);
-                }
-            );
-            rankToggle.onValueChanged.AddListener(
-                (isOn) =>
-                {
-                    if (isOn)
-                        SetTaskType(NGTaskType.RANK);
-                }
-            );
-
-            Log.Info(nameof(NumberGameScreen), "Start()");
-            easyToggle.isOn = true;
         }
 
         private void Update()
@@ -151,139 +69,122 @@ namespace SaySuomi.Screens
             recording.Tick();
         }
 
+        // Leaves the rest to SetTaskType, because the objects may already be destroyed when this
+        // runs because the app is quitting.
         private void OnDisable()
         {
             recording.Cancel();
-
-            // Reset the toogles to the default state
-            easyToggle.isOn = true;
+            attempt++;
         }
 
-        public void SetTaskType(NGTaskType _taskType)
+        /// <summary>Starts the game with a new number. Call it each time the screen opens.</summary>
+        public void SetTaskType(NGTaskType newTaskType)
         {
-            // A running recording is of the previous number.
+            taskType = newTaskType;
+            foreach (DifficultyButton difficultyButton in difficultyButtons)
+            {
+                difficultyButton.ShowSelected(difficultyButton.TaskType == taskType);
+            }
+
+            DrawNumber();
+        }
+
+        private static int SecondsToRecord(NGTaskType taskType)
+        {
+            return taskType switch
+            {
+                NGTaskType.EASY => Const.MAX_REC_NUMBERGAME_EASY,
+                NGTaskType.MEDIUM => Const.MAX_REC_NUMBERGAME_MEDIUM,
+                NGTaskType.HARD => Const.MAX_REC_NUMBERGAME_HARD,
+                NGTaskType.RANK => Const.MAX_REC_NUMBERGAME_RANK,
+                _ => throw new ArgumentOutOfRangeException(nameof(taskType), taskType, null),
+            };
+        }
+
+        private void OnDifficultyTapped(NGTaskType tappedTaskType)
+        {
+            // The selected one changes nothing, so it keeps the number and its score.
+            if (tappedTaskType != taskType)
+            {
+                SetTaskType(tappedTaskType);
+            }
+        }
+
+        private void DrawNumber()
+        {
+            // Whatever is running or on its way is of the previous number.
             recording.Cancel();
+            attempt++;
+            EndWaiting();
 
-            // Disable the replay button
-            replayButtonGO.SetActive(false);
-
-            taskType = _taskType;
-
-            // Generate a new number
-            int taskNumber = NumberGenerator.GenerateNumber(taskType);
-            // Log.Info(nameof(NumberGameScreen), "Task Number: " + taskNumber);
-
-            NumberText.text = taskNumber.ToString();
-
-            // Set the countdown time based on the task type
-            if (taskType == NGTaskType.EASY)
+            // The easy numbers are few, and the same one twice looks as if the button did nothing.
+            string number;
+            do
             {
-                recordingTime = Const.MAX_REC_NUMBERGAME_EASY;
-            }
-            else if (taskType == NGTaskType.MEDIUM)
-            {
-                recordingTime = Const.MAX_REC_NUMBERGAME_MEDIUM;
-            }
-            else if (taskType == NGTaskType.HARD)
-            {
-                recordingTime = Const.MAX_REC_NUMBERGAME_HARD;
-            }
-            else if (taskType == NGTaskType.RANK)
-            {
-                recordingTime = Const.MAX_REC_NUMBERGAME_RANK;
-            }
+                number = NumberGenerator.GenerateNumber(taskType).ToString();
+            } while (number == card.Number);
+
+            card.Show(number);
         }
 
         private void OnRecorded()
         {
-            StartCoroutine(DelayPost());
+            attempt++;
+            card.ClearAttempt();
+            waitIcon.SetActive(true);
 
-            IEnumerator DelayPost()
-            {
-                // Kept because a new number can be drawn before the server answers.
-                string postedNumber = ShownNumber;
-                Log.Info(nameof(NumberGameScreen), "Number: " + postedNumber);
+            int postedAttempt = attempt;
+            AudioManager audioManager = AudioManager.GetManager();
 
-                AudioManager
-                    .GetManager()
-                    .GetAudioAndNG(
-                        postedNumber,
-                        serverOk =>
-                        {
-                            NetworkManager network = NetworkManager.GetManager();
-
-                            errorTextGO.SetActive(!serverOk);
-                            if (!serverOk)
-                            {
-                                errorTextGO.GetComponent<TextMeshProUGUI>().text = network
-                                    .LastError
-                                    .Message;
-                                return;
-                            }
-
-                            // Too late: the result would replace the new number.
-                            if (ShownNumber != postedNumber)
-                            {
-                                return;
-                            }
-
-                            NumberText.text = TextUtils.FormatTextResult(
-                                postedNumber,
-                                network.Pronunciation.score
-                            );
-                        }
-                    );
-                yield return new WaitForSeconds(0.2f);
-
-                yield return AudioManager
-                    .GetManager()
-                    .LoadReplay(Const.NUMBERGAME_FILENAME, clip => replayClip = clip);
-                recording.ShowRecordButton();
-
-                // The replay is of the previous number.
-                if (ShownNumber != postedNumber)
+            audioManager.GetAudioAndNG(
+                card.Number,
+                OnServerDone: serverOk =>
                 {
-                    replayClip = null;
-                    yield break;
+                    if (postedAttempt == attempt)
+                    {
+                        ShowReply(serverOk);
+                    }
                 }
+            );
 
-                replayButtonGO.SetActive(replayClip != null);
-            }
+            StartCoroutine(
+                audioManager.LoadReplay(
+                    Const.NUMBERGAME_FILENAME,
+                    clip =>
+                    {
+                        if (postedAttempt == attempt)
+                        {
+                            card.ShowReplay(clip);
+                        }
+                        else
+                        {
+                            Destroy(clip);
+                        }
+                    }
+                )
+            );
         }
 
-        private void OnNewButtonClick()
+        private void ShowReply(bool serverOk)
         {
-            // Disable the replay button
-            replayButtonGO.SetActive(false);
+            NetworkManager network = NetworkManager.GetManager();
 
-            // Retrigger the current toggle to generate a new number
-            if (easyToggle.isOn)
+            if (serverOk)
             {
-                easyToggle.isOn = false;
-                easyToggle.isOn = true;
+                card.ShowScore(network.Pronunciation.score);
             }
-            else if (mediumToggle.isOn)
+            else
             {
-                mediumToggle.isOn = false;
-                mediumToggle.isOn = true;
+                card.ShowError(network.LastError.Message);
             }
-            else if (hardToggle.isOn)
-            {
-                hardToggle.isOn = false;
-                hardToggle.isOn = true;
-            }
-            else if (rankToggle.isOn)
-            {
-                rankToggle.isOn = false;
-                rankToggle.isOn = true;
-            }
+
+            EndWaiting();
         }
 
-        private void OnRecordingFailed()
+        private void EndWaiting()
         {
-            // The only recording left is the previous attempt.
-            replayClip = null;
-            replayButtonGO.SetActive(false);
+            waitIcon.SetActive(false);
+            recording.ShowRecordButton();
         }
     }
 }

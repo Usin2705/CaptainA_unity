@@ -26,9 +26,6 @@ namespace SaySuomi.Navigation
 
         public virtual bool IsTabRoot => false;
 
-        /// <summary>True adds a back button in the header, for a screen with none of its own.</summary>
-        public virtual bool ShowsBackButton => false;
-
         /// <summary>
         /// The tab root to show instead while this screen cannot be used, or null when it can.
         /// Navigator checks it before opening this screen and before back reveals it.

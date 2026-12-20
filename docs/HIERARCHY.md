@@ -53,7 +53,7 @@ ExampleScreen
 `FreestyleScreen` does not scroll, so its content is `Content`, which holds `InputPanel` and
 `ResultPanel`. `CollapsibleTopPanel` on its `TopPanel` moves `Content` when the panel shrinks.
 
-Some screens use a plain `Header` instead of `TopPanel`. It can come first, because nothing scrolls
+`ASATaskScreen` uses a plain `Header` instead of `TopPanel`. It can come first, because nothing scrolls
 underneath it.
 
 ## Inside a modal

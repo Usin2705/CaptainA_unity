@@ -80,11 +80,6 @@ are. Popups moved from under their screens to `Modals`. The order is in
 
 ### Tidy up later
 
-This empty text in `AppScene` is not used by any script. It is harmless, and can be
-deleted by hand later:
-
-- [ ] `TopText` under `NumberGameScreen/Header`
-
 After cutover, rename the serialized fields that still have older names, such as a `GO` suffix or
 "popup".
 

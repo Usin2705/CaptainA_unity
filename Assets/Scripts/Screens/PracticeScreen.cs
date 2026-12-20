@@ -32,17 +32,14 @@ namespace SaySuomi.Screens
                 flashcardsButton,
                 () => Navigator.GetManager().Push<FlashcardsScreen>()
             );
-            ButtonWiring.Replace(numberGameButton, () => OnNumberGameButtonClicked());
+            ButtonWiring.Replace(
+                numberGameButton,
+                () => Navigator.GetManager().Push<NumberGameScreen>().SetTaskType(NGTaskType.EASY)
+            );
             ButtonWiring.Replace(
                 progressButton,
                 () => Navigator.GetManager().Push<ProgressScreen>()
             );
-        }
-
-        private void OnNumberGameButtonClicked(NGTaskType taskType = NGTaskType.EASY)
-        {
-            // Go to number game (not very polished or functional for now)
-            Navigator.GetManager().Push<NumberGameScreen>().SetTaskType(taskType);
         }
     }
 }
