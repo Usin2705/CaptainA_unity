@@ -10,9 +10,11 @@ Related: [Screens](SCREENS.md), [Transitions](TRANSITIONS.md), [Wiring](WIRING.m
 One class, `Navigator`, owns all navigation. Screens never switch each other on or off:
 they ask `Navigator` to open a screen by type, and it handles history, back, visibility
 and animation. Code lives under `Assets/Scripts/` in the `Navigation`, `Screens`,
-`Modals`, `Managers`, `Networking`, `Storage`, `Performance` and `Diagnostics` folders, each with
-[its own namespace](CODING_STANDARDS.md#namespaces). The classes below are in `SaySuomi.Navigation`,
-apart from `LoadingModal`, which is in `SaySuomi.Modals`.
+`Modals`, `Transitions`, `Visuals`, `Managers`, `Networking`, `Storage`, `Performance` and
+`Diagnostics` folders, each with [its own namespace](CODING_STANDARDS.md#namespaces). The classes
+below are in `SaySuomi.Navigation`, apart from `LoadingModal` in `SaySuomi.Modals`,
+`ScreenTransitions` and `TransitionRunner` in `SaySuomi.Transitions`, and `DisabledLabelTint` and
+`EdgeFade` in `SaySuomi.Visuals`.
 
 | Class               | Role                                                                            |
 | ------------------- | ------------------------------------------------------------------------------- |
@@ -21,10 +23,12 @@ apart from `LoadingModal`, which is in `SaySuomi.Modals`.
 | `ModalScreen`       | `AppScreen` for popups. Adds `Attach`, `Dismissible`, `OnBack` and `OnDiscard`. |
 | `LoadingModal`      | `ModalScreen` for popups waiting on the server. Spins `LoadingIcon`.            |
 | `ModalHost`         | Presents modals: the shared dim and the modal animations.                       |
-| `ScreenTransitions` | The animation curves and durations, and the runner that plays them.             |
+| `ScreenTransitions` | The animation curves and durations.                                             |
+| `TransitionRunner`  | Plays one animation at a time, and always reaches its end state.                |
 | `TabBar`            | Tab buttons and icons. Follows `TabChanged`.                                    |
 | `ButtonWiring`      | Connects buttons in code and switches off their Inspector entries.              |
 | `DisabledLabelTint` | Recolours a button's label while the button is disabled.                        |
+| `EdgeFade`          | Fades out the bottom edge of a scroll view.                                     |
 | `ScreenBackButton`  | Adds a back button to screens that have none. See [Back](#back).                |
 | `SafeAreaTop`       | Keeps a header clear of the status bar. See [Wiring](WIRING.md#status-bar).     |
 

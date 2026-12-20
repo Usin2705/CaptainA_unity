@@ -1,3 +1,4 @@
+using SaySuomi.Transitions;
 using UnityEngine;
 
 namespace SaySuomi.Navigation

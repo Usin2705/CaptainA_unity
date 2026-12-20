@@ -22,6 +22,8 @@ the relevant area of the application:
 | --------------- | ------------------------ | --------------------------------------------------------------------------------- |
 | `CoreTypes`     | `SaySuomi.CoreTypes`     | Types that several areas share                                                    |
 | `Navigation`    | `SaySuomi.Navigation`    | `Navigator`, the base screens and the tab bar                                     |
+| `Transitions`   | `SaySuomi.Transitions`   | Screen and modal animations, and the runner that plays them                       |
+| `Visuals`       | `SaySuomi.Visuals`       | Components that only change how something looks                                   |
 | `Screens`       | `SaySuomi.Screens`       | Screens and the classes that support them                                         |
 | `Modals`        | `SaySuomi.Modals`        | Modals                                                                            |
 | `Managers`      | `SaySuomi.Managers`      | Audio, server requests and notifications                                          |

@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace SaySuomi.Navigation
+namespace SaySuomi.Visuals
 {
     /// <summary>
     /// Recolours a button's label while the button is disabled. A Button only tints its target
