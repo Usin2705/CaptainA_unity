@@ -116,8 +116,7 @@ namespace SaySuomi.Screens
         private GameObject finWarningImageGO; // The warningImage of the card that is in Finnish
         private CardManagerSM2 cardManager;
         private Card currentCard;
-        private float countdownTime = 2.0f;
-        private float currentTime = 2.0f;
+        private RecordingControl recording;
         private string transcript;
         private AudioClip replayClip;
         private AudioClip sampleClip;
@@ -126,6 +125,15 @@ namespace SaySuomi.Screens
 
         protected override void Bind()
         {
+            recording = new RecordingControl(
+                recordButtonGO,
+                stopButton: null,
+                countdown: progressBarGO.GetComponent<Image>(),
+                shownWhileRecording: new[] { progressBarGO },
+                onRecorded: OnRecorded,
+                onFailed: OnRecordingFailed
+            );
+
             ButtonWiring.Replace(showAnswerGO.GetComponent<Button>(), DisplayAnswer);
             ButtonWiring.Replace(recordButtonGO.GetComponent<Button>(), OnRecordButtonClick);
             ButtonWiring.Replace(againButton, () => OnSubmitButtonClick(0));
@@ -141,6 +149,9 @@ namespace SaySuomi.Screens
 
         private void OnEnable()
         {
+            // Still hidden if the learner left while the replay was loading.
+            recording.ShowRecordButton();
+
             // Reset the status of the toggle buttons
             // This must be done because the hideFinnishToggle button is disabled
             // when the front card is not in Finnish
@@ -157,28 +168,12 @@ namespace SaySuomi.Screens
 
         private void Update()
         {
-            // Only run this code if the progress bar is active
-            if (progressBarGO.activeSelf == true)
-            {
-                UpdateProgressBar();
-            }
+            recording.Tick();
         }
 
         private void OnDisable()
         {
-            // The progress bar is only up while recording. Without this the microphone keeps
-            // running behind the next screen, with nothing left on screen to stop it.
-            if (progressBarGO != null && progressBarGO.activeSelf)
-            {
-                progressBarGO.SetActive(false);
-                recordButtonGO.SetActive(true);
-
-                AudioManager audioManager = AudioManager.GetManager();
-                if (audioManager != null)
-                {
-                    audioManager.CancelRecording();
-                }
-            }
+            recording.Cancel();
 
             // Clear the answer from previous card
             clearOldCard();
@@ -449,16 +444,8 @@ namespace SaySuomi.Screens
             }
         }
 
-        // TODO
-        // maybe consider to merge both code into 1
-        public void OnFinnishTimer()
+        private void OnRecorded()
         {
-            if (!AudioManager.GetManager().FinishRecording())
-            {
-                AbandonRecording();
-                return;
-            }
-
             // Maybe this won't cut the recording abruptly
             // by delay the microphone end by 0.5sec
             StartCoroutine(DelayPost());
@@ -473,6 +460,7 @@ namespace SaySuomi.Screens
 
                 // Kept because the session can move to the next card before the server answers,
                 // and the score belongs to the card that was recorded.
+                Card postedCard = currentCard;
                 string postedTranscript = transcript;
                 TextMeshProUGUI postedCardText = finnishCardText;
                 GameObject postedWarningImageGO = finWarningImageGO;
@@ -493,6 +481,12 @@ namespace SaySuomi.Screens
                                 errorTextGO.GetComponent<TextMeshProUGUI>().text = NetworkManager
                                     .GetManager()
                                     .LastError.Message;
+                                return;
+                            }
+
+                            // Too late: the result would replace the text of the new card.
+                            if (currentCard != postedCard)
+                            {
                                 return;
                             }
 
@@ -521,7 +515,14 @@ namespace SaySuomi.Screens
                 // but at least we got some nice trimmed audioclip
                 yield return StartCoroutine(LoadAudioClip(Const.REPLAY_FILENAME));
 
-                recordButtonGO.SetActive(true);
+                recording.ShowRecordButton();
+
+                // The replay is of the previous card.
+                if (currentCard != postedCard)
+                {
+                    replayClip = null;
+                    yield break;
+                }
 
                 Button replayButton = replayButtonGO.transform.GetComponent<Button>();
                 // To be safe, remove all old listeners were add to this component
@@ -578,6 +579,9 @@ namespace SaySuomi.Screens
             );
             cardManager.UpdateCardToJson(currentCard, quality, newInterval, newEaseFactor);
 
+            // A running recording is of the card that was just graded.
+            recording.Cancel();
+
             CardQueueManager.GetQueueManager.Dequeue(); // Need to dequeue to reduce the queue
             clearOldCard();
             ShowNextCard();
@@ -602,25 +606,12 @@ namespace SaySuomi.Screens
             }
             else
             {
-                // Start the timer
-                // Should not use invoke or delay as it will cause the timer to be inaccurate
-                // Before recording starts, because a missing microphone abandons it straight away.
-                StartTimer();
-
-                AudioManager.GetManager().StartRecording(Const.MAX_REC_TIME, AbandonRecording);
+                recording.Begin(RecordingControl.SecondsToRead(transcript));
             }
         }
 
-        /// <summary>
-        /// Goes back to the record button without a result, because there was no microphone or it
-        /// captured nothing.
-        /// </summary>
-        private void AbandonRecording()
+        private void OnRecordingFailed()
         {
-            currentTime = 0;
-            progressBarGO.SetActive(false);
-            recordButtonGO.SetActive(true);
-
             // The only recording left is the previous attempt. Cleared as well as hidden, because
             // the score details offer it too.
             replayClip = null;
@@ -635,45 +626,6 @@ namespace SaySuomi.Screens
         private void OnHideFinnishToggle(bool isHideText)
         {
             cardManager.SetFlashCardHideText(isHideText);
-        }
-
-        private void StartTimer()
-        /*
-        *   This function will start the timer for the recording
-        */
-        {
-            // The length of the audio clip depend on the number of characters
-            // of the text to be recorded + EXTRA_TIME
-            countdownTime = transcript.Length * Const.SEC_PER_CHAR + Const.EXTRA_TIME;
-
-            // Make sure the countdown time is not more than MAX_REC_TIME
-            if (countdownTime > Const.MAX_REC_TIME)
-                countdownTime = Const.MAX_REC_TIME;
-
-            // Start countdown so the user know how long the recording will be
-            currentTime = countdownTime;
-
-            // Hide the record button
-            recordButtonGO.SetActive(false);
-
-            // Show the countdown progress bar
-            progressBarGO.SetActive(true);
-        }
-
-        private void UpdateProgressBar()
-        {
-            /*
-            *   This function will update the progress bar
-            */
-            currentTime -= Time.deltaTime;
-            progressBarGO.GetComponent<Image>().fillAmount = currentTime / countdownTime;
-
-            if (currentTime <= 0)
-            {
-                currentTime = 0;
-                progressBarGO.SetActive(false);
-                OnFinnishTimer();
-            }
         }
 
         private IEnumerator LoadAudioClip(string filename)

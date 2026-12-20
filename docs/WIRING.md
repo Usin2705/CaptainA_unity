@@ -76,6 +76,7 @@ prefab reaches every screen:
 | `SecondaryButton` | `Buttons`    | Any other action                                                 |
 | `DangerButton`    | `Buttons`    | Deleting something                                               |
 | `TaskButton`      | `Buttons`    | A wide button in a list, such as the ASA tasks                   |
+| `Recorder`        | `Buttons`    | The record button, and the countdown with its stop button        |
 | `BackButton`      | `Buttons`    | The round back arrow, top-left on a `Screen` layer entry         |
 | `CloseButton`     | `Buttons`    | The round X, top-right on an overlay. A variant of `BackButton`. |
 | `TopPanel`        | `Navigation` | The coloured top of a screen. Only its title and colours change. |
@@ -193,6 +194,17 @@ should do something other than close the screen, override `HandleBack` and retur
 
 ## Recording audio
 
-`AudioManager.StartRecording` calls `onFailed` when there is no microphone, or when it disappears
-during the recording. `FinishRecording` returns false when nothing was captured. In both cases, go
-back to the record button, and do not send the audio or offer a replay.
+Use one [RecordingControl](../Assets/Scripts/Screens/RecordingControl.cs) per screen rather than calling
+`AudioManager.StartRecording`. It swaps the record button for the countdown, which starts once the
+microphone runs, and brings the button back when a recording fails.
+
+1. Add the `Recorder` prefab to the screen, and create the control with it in `Bind`. The flashcard
+   session and the number game still pass their own objects instead, and have no stop button.
+2. Call `Begin` from the record button, `Stop` from the stop button, `Tick` from `Update`, and `Cancel`
+   from `OnDisable`. Also call `Cancel` when the text to read changes during a recording.
+3. In `onRecorded`, use the audio, then call `ShowRecordButton` when the learner may record again.
+4. In `onFailed`, hide the replay. There is no microphone, or nothing was captured, so the only audio
+   left is from the previous attempt.
+
+The server can answer after the learner has moved on, so check that the same text still shows before
+showing a score.

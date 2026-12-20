@@ -206,24 +206,11 @@ namespace SaySuomi.Managers
             );
         }
 
-        /// <summary>
-        /// Ends the recording and writes it to Const.ASA_FILENAME.
-        /// </summary>
-        ///
-        /// <returns>
-        /// False when nothing was actually captured, in which case no file is written and the
-        /// previous one is left alone.
-        /// </returns>
-        public bool StopRecording()
+        /// <summary>Writes the finished recording to Const.ASA_FILENAME.</summary>
+        public void SaveAsaRecording()
         {
-            if (!FinishRecording())
-            {
-                return false;
-            }
-
             SavWav.Save(Const.ASA_FILENAME, audioSource.clip, trim: true);
             hasAsaRecording = true;
-            return true;
         }
 
         /// <summary>Ends the recording. The audio stays in memory, ready to send or save.</summary>

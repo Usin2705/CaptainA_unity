@@ -1,4 +1,3 @@
-using SaySuomi.Diagnostics;
 using SaySuomi.Managers;
 using SaySuomi.Modals;
 using SaySuomi.Navigation;
@@ -45,17 +44,7 @@ namespace SaySuomi.Screens
 
         [Header("Recording")]
         [SerializeField]
-        private Button recordButton;
-
-        [SerializeField]
-        private Button stopButton;
-
-        [Tooltip("Fill that counts down the recording time.")]
-        [SerializeField]
-        private Image progressBar;
-
-        [SerializeField]
-        private GameObject progressBarBackgroundGO;
+        private Recorder recorder;
 
         [Header("Replay and Send")]
         [SerializeField]
@@ -70,6 +59,8 @@ namespace SaySuomi.Screens
 
         private ASATaskSendingModal sendingModal;
 
+        private RecordingControl recording;
+
         private LocalizedTextHelper taskTextHelper;
 
         // The scene's own top for the scroll view, which leaves room for the picture.
@@ -77,12 +68,10 @@ namespace SaySuomi.Screens
 
         private int taskIndex;
 
-        private bool isRecording;
-
         private bool isReplaying;
 
-        // What is left of the recording or the replay, in seconds.
-        private float timeLeft;
+        // What is left of the replay, in seconds.
+        private float replayTimeLeft;
 
         /// <summary>
         /// The server's ID for this task. Its IDs start at 1, but the index starts at 0. Never send
@@ -108,8 +97,14 @@ namespace SaySuomi.Screens
             taskTextHelper = new LocalizedTextHelper(taskText);
             taskTextTopWithImage = -TaskTextArea.offsetMax.y;
 
-            ButtonWiring.Replace(recordButton, OnRecordButtonClicked);
-            ButtonWiring.Replace(stopButton, OnStopButtonClicked);
+            recording = new RecordingControl(
+                recorder,
+                onRecorded: OnRecorded,
+                onFailed: HideReplayAndSend
+            );
+
+            ButtonWiring.Replace(recorder.RecordButton, OnRecordButtonClicked);
+            ButtonWiring.Replace(recorder.StopButton, OnStopButtonClicked);
             ButtonWiring.Replace(replayButton, OnReplayButtonClicked);
             ButtonWiring.Replace(stopReplayButton, StopReplay);
             ButtonWiring.Replace(sendButton, Send);
@@ -123,16 +118,15 @@ namespace SaySuomi.Screens
 
         private void OnEnable()
         {
-            ShowControls(Controls.Ready);
+            recording.ShowRecordButton();
+            HideReplayAndSend();
         }
 
         private void Update()
         {
-            if (isRecording)
-            {
-                CountDownRecording();
-            }
-            else if (isReplaying)
+            recording.Tick();
+
+            if (isReplaying)
             {
                 CountDownReplay();
             }
@@ -143,20 +137,15 @@ namespace SaySuomi.Screens
         {
             UserEvents.PanelClosed<TaskPanelToggled>();
             taskTextHelper.ClearText();
+            recording.Cancel();
 
             // Already destroyed when this runs because the app is quitting.
             AudioManager audioManager = AudioManager.GetManager();
             if (audioManager != null)
             {
-                if (isRecording)
-                {
-                    audioManager.CancelRecording();
-                }
-
                 audioManager.DeleteAsaRecording();
             }
 
-            isRecording = false;
             isReplaying = false;
         }
 
@@ -166,12 +155,12 @@ namespace SaySuomi.Screens
         /// </summary>
         public override bool HandleBack()
         {
-            if (!isRecording)
+            if (!recording.IsRecording)
             {
                 return false;
             }
 
-            StopRecording();
+            recording.Stop();
             return true;
         }
 
@@ -206,11 +195,11 @@ namespace SaySuomi.Screens
             StartRecording();
         }
 
-        // Only taps are tracked, so not in StopRecording, which the timer and back also call.
+        // Only taps are tracked. The countdown and back also stop a recording.
         private void OnStopButtonClicked()
         {
             TrackMicButton(MicButton.Stop);
-            StopRecording();
+            recording.Stop();
         }
 
         private void OnReplayButtonClicked()
@@ -227,57 +216,21 @@ namespace SaySuomi.Screens
         private void StartRecording()
         {
             isReplaying = false;
-            isRecording = true;
-            timeLeft = CurrentTask.recordingTime;
-            ShowControls(Controls.Recording);
-
-            // Until the microphone is running there is nothing to save.
-            stopButton.interactable = false;
-
-            AudioManager
-                .GetManager()
-                .StartRecording(
-                    (int)CurrentTask.recordingTime,
-                    onFailed: OnMicrophoneFailed,
-                    onStarted: () => stopButton.interactable = true
-                );
+            HideReplayAndSend();
+            recording.Begin(CurrentTask.recordingTime);
         }
 
-        private void OnMicrophoneFailed()
+        private void OnRecorded()
         {
-            Log.Error(nameof(ASATaskScreen), "No microphone; returning to the record button.");
-            isRecording = false;
-            ShowControls(Controls.Ready);
-        }
-
-        private void StopRecording()
-        {
-            isRecording = false;
-
-            // False if the recording is empty, which must not be offered for replay or sent.
             AudioManager audioManager = AudioManager.GetManager();
-            if (!audioManager.StopRecording())
-            {
-                ShowControls(Controls.Ready);
-                return;
-            }
+            audioManager.SaveAsaRecording();
 
-            ShowControls(Controls.Recorded);
+            recording.ShowRecordButton();
+            sendButton.gameObject.SetActive(true);
 
             // Shows the replay button once the audio has loaded. Any earlier, and a quick tap would
             // play the previous recording.
             StartCoroutine(audioManager.LoadAudioClip(Const.ASA_FILENAME, replayButton.gameObject));
-        }
-
-        private void CountDownRecording()
-        {
-            timeLeft -= Time.deltaTime;
-            progressBar.fillAmount = timeLeft / CurrentTask.recordingTime;
-
-            if (timeLeft <= 0)
-            {
-                StopRecording();
-            }
         }
 
         // Only shows that the recording is playing. AudioManager.LoadAudioClip gave the replay
@@ -285,7 +238,7 @@ namespace SaySuomi.Screens
         private void StartReplay()
         {
             isReplaying = true;
-            timeLeft = AudioManager.GetManager().GetReplayClip().length;
+            replayTimeLeft = AudioManager.GetManager().GetReplayClip().length;
             stopReplayButton.gameObject.SetActive(true);
         }
 
@@ -303,28 +256,19 @@ namespace SaySuomi.Screens
 
         private void CountDownReplay()
         {
-            timeLeft -= Time.deltaTime;
+            replayTimeLeft -= Time.deltaTime;
 
-            if (timeLeft <= 0)
+            if (replayTimeLeft <= 0)
             {
                 EndReplay();
             }
         }
 
-        private void ShowControls(Controls controls)
+        private void HideReplayAndSend()
         {
-            bool showsRecording = controls == Controls.Recording;
-
-            recordButton.gameObject.SetActive(!showsRecording);
-            stopButton.gameObject.SetActive(showsRecording);
-            progressBar.gameObject.SetActive(showsRecording);
-            progressBarBackgroundGO.SetActive(showsRecording);
-
-            sendButton.gameObject.SetActive(controls == Controls.Recorded);
-
-            // Each is shown separately: one once the audio has loaded, the other while it plays.
             replayButton.gameObject.SetActive(false);
             stopReplayButton.gameObject.SetActive(false);
+            sendButton.gameObject.SetActive(false);
         }
 
         private void Send()
@@ -355,18 +299,6 @@ namespace SaySuomi.Screens
 
             [Tooltip("The longest the learner can record for, in seconds.")]
             public float recordingTime = 0;
-        }
-
-        private enum Controls
-        {
-            /// <summary>Nothing is recorded yet.</summary>
-            Ready,
-
-            /// <summary>The microphone is on.</summary>
-            Recording,
-
-            /// <summary>There is an answer to listen to and send.</summary>
-            Recorded,
         }
     }
 }

@@ -56,15 +56,32 @@ namespace SaySuomi.Screens
         private AudioClip replayClip;
 
         private float recordingTime = Const.MAX_REC_NUMBERGAME_EASY;
-        private float currentTime = Const.MAX_REC_NUMBERGAME_EASY;
 
-        private string number = "999";
+        private RecordingControl recording;
 
         public override bool ShowsBackButton => true;
 
+        private TextMeshProUGUI NumberText =>
+            numberLabelGO.GetComponentInChildren<TextMeshProUGUI>();
+
+        // Read from the label, without the colours a result gives it.
+        private string ShownNumber => TextUtils.RemoveColorTag(NumberText.text);
+
         protected override void Bind()
         {
-            ButtonWiring.Replace(recordButtonGO.GetComponent<Button>(), OnRecordButtonClicked);
+            recording = new RecordingControl(
+                recordButtonGO,
+                stopButton: null,
+                countdown: progressBarGO.GetComponent<Image>(),
+                shownWhileRecording: new[] { progressBarGO },
+                onRecorded: OnRecorded,
+                onFailed: OnRecordingFailed
+            );
+
+            ButtonWiring.Replace(
+                recordButtonGO.GetComponent<Button>(),
+                () => recording.Begin(recordingTime)
+            );
             ButtonWiring.Replace(newButton, OnNewButtonClick);
         }
 
@@ -72,7 +89,9 @@ namespace SaySuomi.Screens
         {
             Log.Info(nameof(NumberGameScreen), "OnEnable()");
 
-            // Hide the progress bar
+            // Still hidden if the learner left while the replay was loading.
+            recording.ShowRecordButton();
+
             if (taskType == NGTaskType.EASY)
             {
                 recordingTime = Const.MAX_REC_NUMBERGAME_EASY;
@@ -129,28 +148,12 @@ namespace SaySuomi.Screens
 
         private void Update()
         {
-            // Only run this code if the progress bar is active
-            if (progressBarGO.activeSelf == true)
-            {
-                UpdateProgressBar();
-            }
+            recording.Tick();
         }
 
         private void OnDisable()
         {
-            // The progress bar is only up while recording. Without this the microphone keeps
-            // running behind the next screen, with nothing left on screen to stop it.
-            if (progressBarGO != null && progressBarGO.activeSelf)
-            {
-                progressBarGO.SetActive(false);
-                recordButtonGO.SetActive(true);
-
-                AudioManager audioManager = AudioManager.GetManager();
-                if (audioManager != null)
-                {
-                    audioManager.CancelRecording();
-                }
-            }
+            recording.Cancel();
 
             // Reset the toogles to the default state
             easyToggle.isOn = true;
@@ -158,6 +161,9 @@ namespace SaySuomi.Screens
 
         public void SetTaskType(NGTaskType _taskType)
         {
+            // A running recording is of the previous number.
+            recording.Cancel();
+
             // Disable the replay button
             replayButtonGO.SetActive(false);
 
@@ -167,9 +173,7 @@ namespace SaySuomi.Screens
             int taskNumber = NumberGenerator.GenerateNumber(taskType);
             // Log.Info(nameof(NumberGameScreen), "Task Number: " + taskNumber);
 
-            // Get the text TMP component from the GameObject
-            // The TMP is a child of the NumberLabelGO
-            numberLabelGO.GetComponentInChildren<TextMeshProUGUI>().text = taskNumber.ToString();
+            NumberText.text = taskNumber.ToString();
 
             // Set the countdown time based on the task type
             if (taskType == NGTaskType.EASY)
@@ -190,25 +194,15 @@ namespace SaySuomi.Screens
             }
         }
 
-        public void OnFinnishTimer()
+        private void OnRecorded()
         {
-            if (!AudioManager.GetManager().FinishRecording())
-            {
-                AbandonRecording();
-                return;
-            }
-
-            TextMeshProUGUI resultTextTMP = numberLabelGO.GetComponentInChildren<TextMeshProUGUI>();
-            number = TextUtils.RemoveColorTag(resultTextTMP.text);
-
             StartCoroutine(DelayPost());
 
             IEnumerator DelayPost()
             {
-                Log.Info(nameof(NumberGameScreen), "Number: " + number);
-
                 // Kept because a new number can be drawn before the server answers.
-                string postedNumber = number;
+                string postedNumber = ShownNumber;
+                Log.Info(nameof(NumberGameScreen), "Number: " + postedNumber);
 
                 AudioManager
                     .GetManager()
@@ -227,7 +221,13 @@ namespace SaySuomi.Screens
                                 return;
                             }
 
-                            resultTextTMP.text = TextUtils.FormatTextResult(
+                            // Too late: the result would replace the new number.
+                            if (ShownNumber != postedNumber)
+                            {
+                                return;
+                            }
+
+                            NumberText.text = TextUtils.FormatTextResult(
                                 postedNumber,
                                 network.Pronunciation.score
                             );
@@ -236,7 +236,14 @@ namespace SaySuomi.Screens
                 yield return new WaitForSeconds(0.2f);
 
                 yield return StartCoroutine(LoadAudioClip(Const.NUMBERGAME_FILENAME));
-                recordButtonGO.SetActive(true);
+                recording.ShowRecordButton();
+
+                // The replay is of the previous number.
+                if (ShownNumber != postedNumber)
+                {
+                    replayClip = null;
+                    yield break;
+                }
 
                 Button replayButton = replayButtonGO.transform.GetComponent<Button>();
                 replayButton.onClick.RemoveAllListeners();
@@ -282,57 +289,8 @@ namespace SaySuomi.Screens
             }
         }
 
-        private void StartTimer()
-        /*
-        *
-        */
+        private void OnRecordingFailed()
         {
-            // Start countdown so the user know how long the recording will be
-            currentTime = recordingTime;
-
-            // Hide the record button
-            recordButtonGO.SetActive(false);
-
-            // Show the countdown progress bar
-            progressBarGO.SetActive(true);
-        }
-
-        private void UpdateProgressBar()
-        {
-            /*
-            *   This function will update the progress bar
-            */
-            currentTime -= Time.deltaTime;
-            progressBarGO.GetComponent<Image>().fillAmount = currentTime / recordingTime;
-
-            if (currentTime <= 0)
-            {
-                currentTime = 0;
-                progressBarGO.SetActive(false);
-                OnFinnishTimer();
-            }
-        }
-
-        private void OnRecordButtonClicked()
-        {
-            // Start the timer
-            // Should not use invoke or delay as it will cause the timer to be inaccurate
-            // Before recording starts, because a missing microphone abandons it straight away.
-            StartTimer();
-
-            AudioManager.GetManager().StartRecording((int)recordingTime, AbandonRecording);
-        }
-
-        /// <summary>
-        /// Goes back to the record button without a result, because there was no microphone or it
-        /// captured nothing.
-        /// </summary>
-        private void AbandonRecording()
-        {
-            currentTime = 0;
-            progressBarGO.SetActive(false);
-            recordButtonGO.SetActive(true);
-
             // The only recording left is the previous attempt.
             replayClip = null;
             replayButtonGO.SetActive(false);

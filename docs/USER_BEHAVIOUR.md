@@ -147,8 +147,8 @@ After a kill or crash:
   known, and close in `OnDisable`. It is also disabled while results cover it, so
   `task_panel_toggled` closes when results open. Results never return to the task screen.
 - **Mic:** `TrackMicButton(...)` in the click handlers of the record, stop and replay buttons in
-  `ASATaskScreen`. Only taps count, so not in `StopRecording`: the timer running out and back also
-  call it. The stop-replay button is not tracked.
+  `ASATaskScreen`. Only taps count, so not in `OnRecorded`, which also runs when the countdown or back
+  ends a recording. The stop-replay button is not tracked.
 - **Results:** `FeedbackPanelToggled` first in `ASAResultsScreen.OnEnable`, so the results open
   before the info modal that can appear on top of them.
 - **Modals:** `PanelEventWatcher` on `ASATaskSendingModal`, which adds its own, and on the info and

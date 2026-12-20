@@ -70,23 +70,12 @@ namespace SaySuomi.Screens
         private GameObject illustrationGO; // Illustration
 
         [Header("Recorder")]
-        [Tooltip("Holds the record button, the countdown and the wait icon.")]
+        [Tooltip("Holds the recorder and the wait icon.")]
         [SerializeField]
-        private GameObject recorderGO;
+        private GameObject recorderArea;
 
         [SerializeField]
-        private GameObject recordButtonGO;
-
-        [Tooltip("Holds the stop button and its countdown ring. Only up while recording.")]
-        [SerializeField]
-        private GameObject countdownGO;
-
-        [Tooltip("Ring that empties as the recording time runs out.")]
-        [SerializeField]
-        private Image countdownRing;
-
-        [SerializeField]
-        private Button stopButton;
+        private Recorder recorder;
 
         [Tooltip("Spins while waiting for the server.")]
         [SerializeField]
@@ -98,8 +87,7 @@ namespace SaySuomi.Screens
 
         private AudioClip sampleClip;
 
-        private float countdownTime = 2.0f;
-        private float currentTime = 2.0f;
+        private RecordingControl recording;
         private string transcript;
 
         protected override void Bind()
@@ -110,7 +98,13 @@ namespace SaySuomi.Screens
             // PlayerPrefs.SetInt("InfoPopupSeen", 0);
             // PlayerPrefs.Save();
 
-            // Get the InputManager component
+            // Before SetUpStartUI, which uses it.
+            recording = new RecordingControl(
+                recorder,
+                onRecorded: () => StartCoroutine(ProcessRecording()),
+                onFailed: OnRecordingFailed
+            );
+
             SetUpStartUI();
             inputText.onSelect.AddListener(
                 delegate
@@ -130,8 +124,8 @@ namespace SaySuomi.Screens
             // inputText.onEndEdit.AddListener(delegate { OnInputTextFinish(inputText); });
             ButtonWiring.Replace(backButton, () => Navigator.GetManager().Back());
             startButton.onClick.AddListener(OnStartButtonClick);
-            stopButton.onClick.AddListener(OnStopRecordButtonClick);
-            recordButtonGO.GetComponent<Button>().onClick.AddListener(OnRecordButtonClick);
+            ButtonWiring.Replace(recorder.StopButton, recording.Stop);
+            ButtonWiring.Replace(recorder.RecordButton, OnRecordButtonClick);
             againButtonGO.GetComponent<Button>().onClick.AddListener(OnAgainButtonClick);
         }
 
@@ -158,11 +152,7 @@ namespace SaySuomi.Screens
         // Update is called once per frame
         private void Update()
         {
-            // Only run this code while recording
-            if (countdownGO.activeSelf == true)
-            {
-                UpdateProgressCircle();
-            }
+            recording.Tick();
 
             if (waitIconGO.activeSelf == true)
             {
@@ -176,22 +166,7 @@ namespace SaySuomi.Screens
 
         private void OnDisable()
         {
-            // The countdown is only up while recording. Without this the microphone keeps
-            // running behind the next tab, with nothing left on screen to stop it.
-            if (countdownGO == null || !countdownGO.activeSelf)
-            {
-                return;
-            }
-
-            currentTime = 0;
-            countdownGO.SetActive(false);
-            recordButtonGO.SetActive(true);
-
-            AudioManager audioManager = AudioManager.GetManager();
-            if (audioManager != null)
-            {
-                audioManager.CancelRecording();
-            }
+            recording.Cancel();
         }
 
         public void SetUpStartUI()
@@ -227,8 +202,8 @@ namespace SaySuomi.Screens
 
             inputStateGO.SetActive(false);
             resultStateGO.SetActive(true);
-            recorderGO.SetActive(true);
-            recordButtonGO.SetActive(true);
+            recorderArea.SetActive(true);
+            recording.ShowRecordButton();
             againButtonGO.SetActive(true);
 
             // These belong to a recording, and there is none of this sentence yet
@@ -257,10 +232,11 @@ namespace SaySuomi.Screens
 
             inputStateGO.SetActive(true);
             resultStateGO.SetActive(false);
-            recorderGO.SetActive(false);
+            recorderArea.SetActive(false);
             illustrationGO.SetActive(false);
 
-            countdownGO.SetActive(false);
+            // Again can be tapped during a recording.
+            recording.Cancel();
             ResetWaitIcon();
             ClearDebugText();
         }
@@ -324,87 +300,6 @@ namespace SaySuomi.Screens
             {
                 sampleClip = Resources.Load<AudioClip>(Const.AUDIO_AI_PATH + audioFileName);
             }
-        }
-
-        /// <summary>
-        /// Updates the progress circle based on the remaining countdown time.
-        /// </summary>
-        /// <remarks>
-        /// This method calculates the current progress of a countdown timer and updates the source image
-        /// of the stop button to reflect the progress. The progress is divided into four stages, each represented
-        /// by a different image. When the progress reaches zero, the timer is stopped and the <c>StopTimer</c>
-        /// method is called.
-        ///
-        /// Since this is run within the Update method, the progress circle is updated every frame.
-        /// The varoable <c>currentTime</c> is a global variable and need to be set on <c>StartTimer</c> method.
-        /// </remarks>
-        private void UpdateProgressCircle()
-        {
-            currentTime -= Time.deltaTime;
-            countdownRing.fillAmount = currentTime / countdownTime;
-
-            if (currentTime <= 0)
-            {
-                StopTimer();
-            }
-        }
-
-        /// <summary>
-        /// Initializes and starts the recording timer based on the length of the transcript.
-        /// </summary>
-        /// <remarks>
-        /// The length of the audio clip depends on the number of characters in the text to be recorded plus an extra time.
-        /// The countdown time is capped at a maximum recording time.
-        /// The method hides the recordButton and shows the countdown progress circle and the stop button.
-        /// </remarks>
-        private void StartTimer()
-        {
-            // The length of the audio clip depend on the number of characters
-            // of the text to be recorded + EXTRA_TIME
-            countdownTime = transcript.Length * Const.SEC_PER_CHAR + Const.EXTRA_TIME;
-
-            // Make sure the countdown time is not more than MAX_REC_TIME
-            if (countdownTime > Const.MAX_REC_TIME)
-                countdownTime = Const.MAX_REC_TIME;
-
-            // Start countdown so the user know how long the recording will be
-            currentTime = countdownTime;
-
-            // Hide the record button
-            recordButtonGO.SetActive(false);
-
-            // Show the countdown progress circle and the stop button
-            countdownRing.fillAmount = 1f;
-            countdownGO.SetActive(true);
-        }
-
-        private void OnStopRecordButtonClick()
-        {
-            StopTimer();
-        }
-
-        /// <summary>
-        /// Stops the recording timer and resets the UI elements associated with the timer.
-        /// </summary>
-        /// <remarks>
-        /// This method stops the countdown timer by setting the <c>currentTime</c> to 0 and hiding the countdown.
-        /// After stopping the timer, it calls the <c>StopRecordingAndProcessAudio</c> coroutine to handle the recording and processing of the audio.
-        /// </remarks>
-        private void StopTimer()
-        {
-            // Stop the timer
-            currentTime = 0;
-            countdownGO.SetActive(false);
-
-            if (!AudioManager.GetManager().FinishRecording())
-            {
-                AbandonRecording();
-                return;
-            }
-
-            // Once timer finish, call the external method to stop the recording
-            // and wait for the audio to be processed (coroutine) and then enable the replay button
-            StartCoroutine(StopRecordingAndProcessAudio());
         }
 
         private void OnInputTextFocus(TMP_InputField inputField)
@@ -494,22 +389,11 @@ namespace SaySuomi.Screens
             transcript = TextUtils.SantinizeText(transcript).ToLower();
             Log.Info(nameof(FreestyleScreen), "Sanitized Transcript: " + transcript);
 
-            // Before recording starts, because a missing microphone abandons it straight away.
-            StartTimer();
-
-            AudioManager.GetManager().StartRecording(Const.MAX_REC_TIME, AbandonRecording);
+            recording.Begin(RecordingControl.SecondsToRead(transcript));
         }
 
-        /// <summary>
-        /// Goes back to the record button without a result, because there was no microphone or it
-        /// captured nothing.
-        /// </summary>
-        private void AbandonRecording()
+        private void OnRecordingFailed()
         {
-            currentTime = 0;
-            countdownGO.SetActive(false);
-            recordButtonGO.SetActive(true);
-
             // Both play a recording, and the only one left is the previous attempt.
             replayButtonGO.SetActive(false);
             detailButtonGO.SetActive(false);
@@ -524,7 +408,7 @@ namespace SaySuomi.Screens
             waitIconGO.transform.rotation = Quaternion.identity;
         }
 
-        private IEnumerator StopRecordingAndProcessAudio()
+        private IEnumerator ProcessRecording()
         {
             // PromptText doubles as this panel's status line: it is always visible and shows
             // either the prompt, the result banner, or an error.
@@ -577,7 +461,7 @@ namespace SaySuomi.Screens
         private void OnServerDone()
         {
             ResetWaitIcon();
-            recordButtonGO.SetActive(true);
+            recording.ShowRecordButton();
             againButtonGO.SetActive(true);
 
             // Enable the detail button
