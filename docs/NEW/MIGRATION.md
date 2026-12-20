@@ -84,26 +84,6 @@ deleted by hand later:
 After cutover, rename the serialized fields that still have older names, such as a `GO` suffix or
 "popup".
 
-### Matching the look of `MainScene`
-
-`TESTING_SCENE` was copied before the text fitting in `825c97f` reached `MainScene`. **Tools > Match
-MainScene Look** copies those values across, and can also restore the older modal layout. It only
-runs with `TESTING_SCENE` open, changes nothing if any object is missing, and does not save the
-scene. One undo reverts a whole run.
-
-| Group          | Default | What it changes                                                        |
-| -------------- | ------- | ---------------------------------------------------------------------- |
-| Text           | On      | Font sizes, alignment and the `InsufficientDataText` material          |
-| Screens        | On      | Positions and sizes inside the screens                                 |
-| Modal contents | On      | Positions and sizes inside the modals                                  |
-| Modal layout   | Off     | Modal positions and sizes. This reverts the modal changes in `666ce4f` |
-| Dim and dot    | Off     | The `ModalDim` colour and the position of the new feature dot          |
-
-Layout groups recalculate the other differences. The tool does not restore a separate dim strength
-for each modal, because `ModalDim` has one colour.
-
-Delete `MainSceneLookWindow` once this is done.
-
 ### Changes from `main` up to 2.5.5
 
 `TESTING_SCENE` was brought up to date with `MainScene` as of 2.5.5 (`bdd095a`). Objects that
