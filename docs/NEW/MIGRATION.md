@@ -217,7 +217,10 @@ See [Network responses](NAVIGATION.md#network-responses).
   tap posts the onboarding form once.
 - **Profile retry:** after a failed profile request, retrying shows the spinner and hides the
   back button. Today the spinner stays hidden and the back button stays visible.
-- **Level change:** the spinner now rotates while the level is sent and the profile reloads.
+- **Level change:** the spinner now rotates while the level is sent and the profile reloads. Every
+  message then follows the new level. Today a notice for the old level, such as too few learners to
+  compare with, stays until the profile is opened again
+  ([#28](https://github.com/Usin2705/CaptainA_unity/issues/28)).
 - **Number game failure:** reports through its callback and logs an error, instead of throwing
   inside the coroutine. The learner sees the same message.
 - **Language dropdown:** rebuilds each time Advanced is shown, including on return from a screen

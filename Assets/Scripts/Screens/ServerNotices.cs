@@ -33,8 +33,7 @@ namespace SaySuomi.Screens
                 return;
             }
 
-            label.ClearText();
-            label.textComponent.text = error.ServerMessage;
+            label.SetPlainText(error.ServerMessage);
         }
 
         private static bool HasOwnNotice(long responseCode)

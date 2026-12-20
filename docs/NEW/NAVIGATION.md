@@ -278,16 +278,16 @@ that `OnEnable` runs again and the popup opens.
 sends requests, stores results, and reports back through callbacks. The requesting screen
 then updates its own UI and decides where to go.
 
-| Request              | Callback receives        | Handled by                             |
-| -------------------- | ------------------------ | -------------------------------------- |
-| `CreateUser`         | `bool`                   | `ASAOnboarding`                        |
-| `DeleteUser`         | `bool`                   | `ASAProfileScreen`                     |
-| `FetchProfile`       | Response JSON, or `null` | `ASAProfileScreen`                     |
-| `SetLevel`           | `bool`                   | `ASAProfileScreen`                     |
-| `SendFeedback`       | `bool`, optional         | Task list, profile, `FeedbackAutoSend` |
-| `AssessSpeech`       | `bool`                   | `ASATaskScreen`                        |
-| `ScorePronunciation` | `bool`                   | Freestyle, flashcard session           |
-| `ScoreNumber`        | `bool`                   | `NumberGameScreen`                     |
+| Request              | Callback receives | Handled by                             |
+| -------------------- | ----------------- | -------------------------------------- |
+| `CreateUser`         | `bool`            | `ASAOnboarding`                        |
+| `DeleteUser`         | `bool`            | `ProfileDeleteModal`                   |
+| `FetchProfile`       | `bool`            | `ASAProfileScreen`                     |
+| `SetLevel`           | `bool`            | `ASAProfileScreen`                     |
+| `SendFeedback`       | `bool`, optional  | Task list, profile, `FeedbackAutoSend` |
+| `AssessSpeech`       | `bool`            | `ASATaskScreen`                        |
+| `ScorePronunciation` | `bool`            | Freestyle, flashcard session           |
+| `ScoreNumber`        | `bool`            | `NumberGameScreen`                     |
 
 After a failure, read `LastError` in the callback. These classes support `NetworkManager`:
 
@@ -296,13 +296,14 @@ After a failure, read `LastError` in the callback. These classes support `Networ
 | `ServerRequests`     | `Networking` | Builds each request: URL, method, headers and body                    |
 | `ServerError`        | `Networking` | Why a request failed, with English text for the learner               |
 | `AssessmentResult`   | `Networking` | The ASA server's scores and labels                                    |
+| `ProfileResult`      | `Networking` | The level and the comparison with other learners                      |
 | `BackgroundFormData` | `Networking` | The background form's answers                                         |
 | `ASAUser`            | `Storage`    | The user's guid, consent and progress on this device                  |
 | `PendingDeletion`    | `Storage`    | A deletion to retry at launch until the server confirms it            |
 | `SurveyTrigger`      | `Storage`    | Counts recordings and raises `Due` when it is time to show the survey |
 
-- **Results:** read `Pronunciation` or `Assessment` from the callback. `ASAProfileScreen.ShowStats`
-  parses profile JSON, so the data types stay with the screen.
+- **Results:** read `Pronunciation`, `Assessment` or `Profile` from the callback. `Profile` is null
+  until it is fetched, and again after a level change or a deletion, so an old one is never shown.
 - **Localized errors:** `ServerNotices.Show(label, LastError)` picks the message for a
   `ServerError`, using table entries defined in code.
 - **Surveys:** `SurveyTrigger.Due` fires when a recording reaches the survey threshold,

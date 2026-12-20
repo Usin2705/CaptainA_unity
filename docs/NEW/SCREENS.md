@@ -23,23 +23,23 @@ Every screen and modal in the app, and how they connect.
 
 ## Modals
 
-| Modal                 | Class                | Opened from     | Back                                                         |
-| --------------------- | -------------------- | --------------- | ------------------------------------------------------------ |
-| Instruction           | `InstructionModal`   | Several screens | Closes, not marked as seen                                   |
-| Survey                | `SurveyModal`        | Recording count | Closes                                                       |
-| Secret                | `SecretModal`        | About           | Closes                                                       |
-| Consent               | `ASAOnboarding`      | Task list       | Same as Refuse: goes to Home                                 |
-| Background form       | `ASAOnboarding`      | Task list       | Returns to the consent sheet, blocked while sending          |
-| Task loading          | `TaskSendingModal`   | Task            | Blocked until an error                                       |
-| Overall feedback      | `ModalScreen.Attach` | Task list       | Closes, counts as declining                                  |
-| Results info          | `ModalScreen.Attach` | Results         | Closes                                                       |
-| Results dimension     | `ModalScreen.Attach` | Results         | Closes                                                       |
-| Results feedback      | `ModalScreen.Attach` | Results         | Closes                                                       |
-| Profile not available | `ModalScreen.Attach` | Profile         | Goes to Home; Continue goes to the task list                 |
-| Profile loading       | `LoadingModal`       | Profile         | Blocked until an error                                       |
-| Profile settings      | `ModalScreen.Attach` | Profile         | Closes                                                       |
-| Delete confirmation   | `ModalScreen.Attach` | Settings        | Closes, blocked while deleting. After deleting, goes to Home |
-| Profile feedback      | `ModalScreen.Attach` | Profile         | Closes                                                       |
+| Modal                 | Class                  | Opened from     | Back                                                         |
+| --------------------- | ---------------------- | --------------- | ------------------------------------------------------------ |
+| Instruction           | `InstructionModal`     | Several screens | Closes, not marked as seen                                   |
+| Survey                | `SurveyModal`          | Recording count | Closes                                                       |
+| Secret                | `SecretModal`          | About           | Closes                                                       |
+| Consent               | `ASAOnboarding`        | Task list       | Same as Refuse: goes to Home                                 |
+| Background form       | `ASAOnboarding`        | Task list       | Returns to the consent sheet, blocked while sending          |
+| Task loading          | `TaskSendingModal`     | Task            | Blocked until an error                                       |
+| Overall feedback      | `ModalScreen.Attach`   | Task list       | Closes, counts as declining                                  |
+| Results info          | `ModalScreen.Attach`   | Results         | Closes                                                       |
+| Results dimension     | `ModalScreen.Attach`   | Results         | Closes                                                       |
+| Results feedback      | `ModalScreen.Attach`   | Results         | Closes                                                       |
+| Profile not available | `ModalScreen.Attach`   | Profile         | Goes to Home; Continue goes to the task list                 |
+| Profile loading       | `ProfileLoadingModal`  | Profile         | Blocked until an error                                       |
+| Profile settings      | `ProfileSettingsModal` | Profile         | Closes                                                       |
+| Delete confirmation   | `ProfileDeleteModal`   | Settings        | Closes, blocked while deleting. After deleting, goes to Home |
+| Profile feedback      | `ModalScreen.Attach`   | Profile         | Closes                                                       |
 
 Freestyle, Flashcards, the task list, Progress and Phoneme each open their own instruction.
 Home opens the what's-new modal when `APP_VERSION` is higher than the version saved in
@@ -162,7 +162,8 @@ modal is open closes it, so the profile opens it again.
 Otherwise it fetches the profile only when nothing is stored yet, or when `TasksSent` has changed
 since the last load, because only a new task moves the comparison. Each other visit draws the stored
 response again, without animation. A level change always fetches again, and deleting the account
-drops the stored response.
+drops the stored response. `ShowProfile` draws every part of the screen each time, because a level
+change does not run `OnEnable`, and anything left out would keep showing the old level.
 
 While it loads, the earlier profile stays behind the modal. With none stored, only the top panel and
 the settings button show, never the scene's placeholder values. The modal stays up for at least 0.5
@@ -173,20 +174,20 @@ place. Opening the profile again, or selecting its tab, tries again.
 
 ## Navigator calls
 
-| Situation                       | Call                                                |
-| ------------------------------- | --------------------------------------------------- |
-| Tab button                      | `SelectTab(tabRoot)`                                |
-| Home ASA or profile button      | `SelectTab(Get<T>())`                               |
-| Practice button                 | `Push<T>()`                                         |
-| Home practice button            | `PushOnTab<T>(Get<PracticeScreen>())`               |
-| Open a deck                     | `Push<FlashcardSessionScreen>()`                    |
-| Session queue empty             | `PopTo<FlashcardsScreen>()`                         |
-| Open a task                     | `Push<ASATaskScreen>().DisplayTask(task)`           |
-| Open results                    | `Push<ASAResultsScreen>()`                          |
-| New Task                        | `PopTo<ASATaskListScreen>()`                        |
-| Back on results                 | `HandleBack` calls `PopTo<ASATaskListScreen>()`     |
-| Profile request succeeds        | `Back()` closes the loading modal, then `ShowStats` |
-| Profile not available closes    | `SelectTab(Get<HomeScreen>())`                      |
-| Profile not available, Continue | `SelectTab(Get<ASATaskListScreen>())`               |
-| Account deleted                 | `SelectTab(Get<HomeScreen>())`                      |
-| Survey due                      | `Open<SurveyModal>()`                               |
+| Situation                       | Call                                                  |
+| ------------------------------- | ----------------------------------------------------- |
+| Tab button                      | `SelectTab(tabRoot)`                                  |
+| Home ASA or profile button      | `SelectTab(Get<T>())`                                 |
+| Practice button                 | `Push<T>()`                                           |
+| Home practice button            | `PushOnTab<T>(Get<PracticeScreen>())`                 |
+| Open a deck                     | `Push<FlashcardSessionScreen>()`                      |
+| Session queue empty             | `PopTo<FlashcardsScreen>()`                           |
+| Open a task                     | `Push<ASATaskScreen>().DisplayTask(task)`             |
+| Open results                    | `Push<ASAResultsScreen>()`                            |
+| New Task                        | `PopTo<ASATaskListScreen>()`                          |
+| Back on results                 | `HandleBack` calls `PopTo<ASATaskListScreen>()`       |
+| Profile request succeeds        | `Back()` closes the loading modal, then `ShowProfile` |
+| Profile not available closes    | `SelectTab(Get<HomeScreen>())`                        |
+| Profile not available, Continue | `SelectTab(Get<ASATaskListScreen>())`                 |
+| Account deleted                 | `SelectTab(Get<HomeScreen>())`                        |
+| Survey due                      | `Open<SurveyModal>()`                                 |

@@ -29,6 +29,12 @@ namespace SaySuomi.Managers
         /// <summary>The latest speech assessment from the ASA server.</summary>
         public AssessmentResult Assessment { get; private set; }
 
+        /// <summary>
+        /// The user's level and ranking from the ASA server. Null until they are fetched, and again
+        /// once a level change or a deletion makes them out of date.
+        /// </summary>
+        public ProfileResult Profile { get; private set; }
+
         /// <summary>Why the most recent failed request failed.</summary>
         public ServerError LastError { get; private set; }
 
@@ -121,17 +127,20 @@ namespace SaySuomi.Managers
             }
 
             ASAUser.Clear();
+            Profile = null;
             onDone?.Invoke(deleted);
         }
 
-        /// <summary>Fetches the user's ranking.</summary>
-        /// <param name="onDone">Gets the response JSON, or null after a failure.</param>
-        public IEnumerator FetchProfile(Action<string> onDone)
+        /// <summary>
+        /// Fetches the user's level and ranking, and stores them in <see cref="Profile"/>. A failure
+        /// keeps the earlier ones.
+        /// </summary>
+        public IEnumerator FetchProfile(Action<bool> onDone = null)
         {
             using UnityWebRequest request = ServerRequests.FetchProfile();
             yield return request.SendWebRequest();
 
-            onDone?.Invoke(CheckReply(request) ? request.downloadHandler.text : null);
+            onDone?.Invoke(CheckReply(request) && ReadProfile(request));
         }
 
         /// <summary>
@@ -155,7 +164,14 @@ namespace SaySuomi.Managers
             using UnityWebRequest request = ServerRequests.SetLevel(cefrLevel);
             yield return request.SendWebRequest();
 
-            onDone?.Invoke(CheckReply(request));
+            bool stored = CheckReply(request);
+            if (stored)
+            {
+                // It compares the user with others at the old level.
+                Profile = null;
+            }
+
+            onDone?.Invoke(stored);
         }
 
         /// <summary>Sends the user's opinion of a result, a screen or the app.</summary>
@@ -316,6 +332,35 @@ namespace SaySuomi.Managers
 
             LastError = ServerError.From(request);
             return false;
+        }
+
+        // A reply that cannot be read counts as a failure, so that the caller always gets an answer.
+        private bool ReadProfile(UnityWebRequest request)
+        {
+            ProfileResult profile = null;
+
+            try
+            {
+                profile = JsonUtility.FromJson<ProfileResult>(request.downloadHandler.text);
+            }
+            catch (ArgumentException)
+            {
+                // Not JSON. An empty reply gives null instead.
+            }
+
+            if (profile == null)
+            {
+                Log.Error(nameof(NetworkManager), "The profile reply could not be read.");
+                LastError = new ServerError(
+                    "Something went wrong. Please try again.",
+                    "UNREADABLE_REPLY",
+                    request.responseCode
+                );
+                return false;
+            }
+
+            Profile = profile;
+            return true;
         }
 
         // Like CheckReply, but for the pronunciation servers, which have their own error format.

@@ -32,6 +32,13 @@ public class LocalizedTextHelper
         }
     }
 
+    /// <summary>Shows text that is not in a table, and that a language change leaves as it is.</summary>
+    public void SetPlainText(string text)
+    {
+        ClearText();
+        UpdateText(text);
+    }
+
     private void UpdateText(string localizedText)
     {
         if (textComponent != null)
@@ -40,6 +47,7 @@ public class LocalizedTextHelper
         }
     }
 
+    /// <summary>Stops following language changes. The label keeps what it shows.</summary>
     public void ClearText()
     {
         if (currentString != null)

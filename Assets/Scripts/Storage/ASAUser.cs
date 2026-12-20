@@ -34,6 +34,9 @@ namespace SaySuomi.Storage
             set => PlayerPrefs.SetInt(AssessmentIdKey, value);
         }
 
+        /// <summary>How many recordings the server has accepted.</summary>
+        public static int TasksSent => PlayerPrefs.GetInt(TasksSentKey);
+
         internal static string AppVersion => PlayerPrefs.GetString(AppVersionKey);
 
         internal static int ConsentGiven => PlayerPrefs.GetInt(ConsentGivenKey);
@@ -106,7 +109,7 @@ namespace SaySuomi.Storage
         /// <summary>Counts a recording the server has accepted.</summary>
         internal static void CountTask()
         {
-            PlayerPrefs.SetInt(TasksSentKey, PlayerPrefs.GetInt(TasksSentKey, 0) + 1);
+            PlayerPrefs.SetInt(TasksSentKey, TasksSent + 1);
             PlayerPrefs.Save();
         }
     }
