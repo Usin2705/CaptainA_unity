@@ -13,8 +13,8 @@ and animation. Code lives under `Assets/Scripts/` in the `Navigation`, `Screens`
 `Modals`, `Transitions`, `Visuals`, `Managers`, `Networking`, `Storage`, `Performance` and
 `Diagnostics` folders, each with [its own namespace](CODING_STANDARDS.md#namespaces). The classes
 below are in `SaySuomi.Navigation`, apart from `LoadingModal` in `SaySuomi.Modals`,
-`ScreenTransitions` and `TransitionRunner` in `SaySuomi.Transitions`, and `DisabledLabelTint` and
-`EdgeFade` in `SaySuomi.Visuals`.
+`ScreenTransitions` and `TransitionRunner` in `SaySuomi.Transitions`, and `DisabledLabelTint`,
+`EdgeFade`, `PopIn` and `Spin` in `SaySuomi.Visuals`.
 
 | Class               | Role                                                                            |
 | ------------------- | ------------------------------------------------------------------------------- |
@@ -29,6 +29,8 @@ below are in `SaySuomi.Navigation`, apart from `LoadingModal` in `SaySuomi.Modal
 | `ButtonWiring`      | Connects buttons in code and switches off their Inspector entries.              |
 | `DisabledLabelTint` | Recolours a button's label while the button is disabled.                        |
 | `EdgeFade`          | Fades out the top or bottom edge of a scroll view.                              |
+| `PopIn`             | Grows an object into view each time it is shown.                                |
+| `Spin`              | Turns an icon while the app waits for the server.                               |
 | `ScreenBackButton`  | Adds a back button to screens that have none. See [Back](#back).                |
 | `SafeAreaTop`       | Keeps a header clear of the status bar. See [Wiring](WIRING.md#status-bar).     |
 | `ScrollToTopOnOpen` | Starts every scroll view at the top. `AppScreen` adds it.                       |
@@ -39,11 +41,11 @@ Each screen declares its layer in code by overriding `Layer`. Draw order comes f
 order under the root Canvas, so a higher layer always covers a lower one. The tab bar draws above
 every layer, so it is never covered: see [Tabs](#tabs).
 
-| Layer     | Examples                     | The screen below                                  |
-| --------- | ---------------------------- | ------------------------------------------------- |
-| `Screen`  | Task list, flashcard session | Hidden, and refreshed by its `OnEnable` on return |
-| `Overlay` | Score detail, phoneme, about | Stays active, so its state stays in place         |
-| Modal     | Survey, consent, loading     | Stays active, behind the shared dim               |
+| Layer     | Examples                      | The screen below                                  |
+| --------- | ----------------------------- | ------------------------------------------------- |
+| `Screen`  | Task list, flashcard session  | Hidden, and refreshed by its `OnEnable` on return |
+| `Overlay` | About                         | Stays active, so its state stays in place         |
+| Modal     | Score detail, survey, consent | Stays active, behind the shared dim               |
 
 Screens are hidden with `SetActive`, not by disabling their Canvas. They rely on
 `OnEnable` and `OnDisable` to load data, cancel recordings and remove listeners.
@@ -61,14 +63,14 @@ flowchart BT
     root["Tab root: PracticeScreen"]
     decks["Screen: FlashcardsScreen"]
     session["Screen: FlashcardSessionScreen"]
-    detail["Overlay: ScoreDetailScreen"]
-    phoneme["Overlay: PhonemeScreen (top, receives back)"]
+    detail["Modal: ScoreDetailModal"]
+    phoneme["Modal: PhonemeModal (top, receives back)"]
     root --> decks --> session --> detail --> phoneme
 ```
 
 In this example, `PracticeScreen` and `FlashcardsScreen` are hidden because a `Screen` layer entry
 covers them.
-`FlashcardSessionScreen` and `ScoreDetailScreen` stay active under their overlays.
+`FlashcardSessionScreen` and `ScoreDetailModal` stay active under the modals above them.
 
 ## API
 
@@ -186,7 +188,7 @@ an overlay an X on the right, because it closes over a screen that stayed open. 
 A screen with no back
 control of its own overrides `ShowsBackButton` to return true. At launch, `Navigator` adds a copy
 of the task screen's back button to the top-left of its header, which calls `Back`, and moves it
-below a tall status bar. The flashcard session and NumberGame use this.
+below a tall status bar. Only NumberGame uses this.
 
 ## Tabs
 
@@ -269,9 +271,12 @@ itself and does nothing, so scenes using the old panels are unaffected.
 
 ## Opening modals from `OnEnable`
 
-A screen's `OnEnable` can open a modal, as `PhonemeScreen` does for its first-time
+A screen's `OnEnable` can open a modal, as `ProgressScreen` does for its first-time
 instruction. `Push` and `Open` add an entry to the stack before activating it, so the modal
 lands above the screen that opened it.
+
+A modal must not do this, because it is still opening itself and would cover the new one. Open the
+second modal after `Open` returns, as `PhonemeModal.Show` does.
 
 `InstructionModal.Show` does nothing if `Navigator` does not exist yet, which happens when a
 screen is active in the scene. `Navigator` then re-enables the home tab once it is ready, so
@@ -296,22 +301,22 @@ then updates its own UI and decides where to go.
 
 After a failure, read `LastError` in the callback. These classes support `NetworkManager`:
 
-| Class                | Folder       | Role                                                                  |
-| -------------------- | ------------ | --------------------------------------------------------------------- |
-| `ServerRequests`     | `Networking` | Builds each request: URL, method, headers and body                    |
-| `ServerError`        | `Networking` | Why a request failed, with English text for the learner               |
-| `AssessmentResult`   | `Networking` | The ASA server's scores and labels                                    |
-| `ProfileResult`      | `Networking` | The level and the comparison with other learners                      |
-| `BackgroundFormData` | `Networking` | The background form's answers                                         |
-| `ASAUser`            | `Storage`    | The user's guid, consent and progress on this device                  |
-| `PendingDeletion`    | `Storage`    | A deletion to retry at launch until the server confirms it            |
-| `SurveyTrigger`      | `Storage`    | Counts recordings and raises `Due` when it is time to show the survey |
+| Class                | Folder       | Role                                                                                         |
+| -------------------- | ------------ | -------------------------------------------------------------------------------------------- |
+| `ServerRequests`     | `Networking` | Builds each request: URL, method, headers and body                                           |
+| `ServerError`        | `Networking` | Why a request failed, with English text for the learner                                      |
+| `AssessmentResult`   | `Networking` | The ASA server's scores and labels                                                           |
+| `ProfileResult`      | `Networking` | The level and the comparison with other learners                                             |
+| `BackgroundFormData` | `Networking` | The background form's answers                                                                |
+| `ASAUser`            | `Storage`    | The user's guid, consent and progress on this device                                         |
+| `PendingDeletion`    | `Storage`    | A deletion to retry at launch until the server confirms it                                   |
+| `SurveyTrigger`      | `Storage`    | Counts recordings and graded flashcards, and raises `Due` when it is time to show the survey |
 
 - **Results:** read `Pronunciation`, `Assessment` or `Profile` from the callback. `Profile` is null
   until it is fetched, and again after a level change or a deletion, so an old one is never shown.
 - **Localized errors:** `ServerNotices.Show(label, LastError)` picks the message for a
   `ServerError`, using table entries defined in code.
-- **Surveys:** `SurveyTrigger.Due` fires when a recording reaches the survey threshold,
+- **Surveys:** `SurveyTrigger.Due` fires when a recording or a graded flashcard reaches the survey threshold,
   and `Navigator` opens `SurveyModal`.
 - **Level changes:** check `CanSetLevel` before showing progress. A build with a blank
   `Secret.cs` has no endpoint, so nothing is sent.

@@ -17,29 +17,30 @@ Every screen and modal in the app, and how they connect.
 | `ProgressScreen`         | Screen   | Phoneme progress                   |
 | `ASATaskScreen`          | Screen   | One ASA speaking task              |
 | `ASAResultsScreen`       | Screen   | ASA feedback for a task            |
-| `ScoreDetailScreen`      | Overlay  | Per-word pronunciation detail      |
-| `PhonemeScreen`          | Overlay  | Explanation of one phoneme         |
 | `AboutScreen`            | Overlay  | About the app                      |
 
 ## Modals
 
-| Modal                 | Class                          | Opened from     | Back                                                         |
-| --------------------- | ------------------------------ | --------------- | ------------------------------------------------------------ |
-| Instruction           | `InstructionModal`             | Several screens | Closes, not marked as seen                                   |
-| Survey                | `SurveyModal`                  | Recording count | Closes                                                       |
-| Secret                | `SecretModal`                  | About           | Closes                                                       |
-| Consent               | `ASAConsentModal`              | Task list       | Same as Refuse: goes to Home                                 |
-| Background form       | `ASABackgroundModal`           | Task list       | Returns to the consent sheet, blocked while sending          |
-| Task loading          | `ASATaskSendingModal`          | Task            | Blocked until an error                                       |
-| Overall feedback      | `FeedbackModal`                | Task list       | Closes, counts as declining                                  |
-| Results info          | `ModalScreen.Attach`           | Results         | Closes                                                       |
-| Results dimension     | `ModalScreen.Attach`           | Results         | Closes                                                       |
-| Results feedback      | `ModalScreen.Attach`           | Results         | Closes                                                       |
-| Profile not available | `ModalScreen.Attach`           | Profile         | Goes to Home; Continue goes to the task list                 |
-| Profile loading       | `ASAProfileLoadingModal`       | Profile         | Blocked until an error                                       |
-| Profile settings      | `ASAProfileSettingsModal`      | Profile         | Closes                                                       |
-| Delete confirmation   | `ASAProfileDeleteConfirmModal` | Settings        | Closes, blocked while deleting. After deleting, goes to Home |
-| Profile feedback      | `FeedbackModal`                | Profile         | Closes                                                       |
+| Modal                 | Class                          | Opened from                  | Back                                                         |
+| --------------------- | ------------------------------ | ---------------------------- | ------------------------------------------------------------ |
+| Instruction           | `InstructionModal`             | Several screens              | Closes, not marked as seen                                   |
+| Survey                | `SurveyModal`                  | Recording count              | Closes                                                       |
+| Score detail          | `ScoreDetailModal`             | Freestyle, flashcard session | Closes                                                       |
+| Phoneme               | `PhonemeModal`                 | Score detail, Progress       | Closes                                                       |
+| Flashcards done       | `FlashcardsDoneModal`          | Flashcard session            | Goes back to the decks                                       |
+| Secret                | `SecretModal`                  | About                        | Closes                                                       |
+| Consent               | `ASAConsentModal`              | Task list                    | Same as Refuse: goes to Home                                 |
+| Background form       | `ASABackgroundModal`           | Task list                    | Returns to the consent sheet, blocked while sending          |
+| Task loading          | `ASATaskSendingModal`          | Task                         | Blocked until an error                                       |
+| Overall feedback      | `FeedbackModal`                | Task list                    | Closes, counts as declining                                  |
+| Results info          | `ModalScreen.Attach`           | Results                      | Closes                                                       |
+| Results dimension     | `ModalScreen.Attach`           | Results                      | Closes                                                       |
+| Results feedback      | `ModalScreen.Attach`           | Results                      | Closes                                                       |
+| Profile not available | `ModalScreen.Attach`           | Profile                      | Goes to Home; Continue goes to the task list                 |
+| Profile loading       | `ASAProfileLoadingModal`       | Profile                      | Blocked until an error                                       |
+| Profile settings      | `ASAProfileSettingsModal`      | Profile                      | Closes                                                       |
+| Delete confirmation   | `ASAProfileDeleteConfirmModal` | Settings                     | Closes, blocked while deleting. After deleting, goes to Home |
+| Profile feedback      | `FeedbackModal`                | Profile                      | Closes                                                       |
 
 Freestyle, Flashcards, the task list, Progress and Phoneme each open their own instruction.
 Home opens the what's-new modal when `APP_VERSION` is higher than the version saved in
@@ -72,15 +73,17 @@ flowchart TD
     numbergame -- "Back" --> practice
     progress -- "Back" --> practice
 
-    freestyle -- "Detail button" --> detail["Score detail (overlay)"]
+    freestyle -- "Detail button" --> detail["Score detail (modal)"]
     freestyle -. "Every 50th recording, if survey not done" .-> survey["Survey (modal)"]
 
-    flashcards -- "Deck tap or long press" --> session["Flashcard session"]
-    session -- "Back or queue empty" --> flashcards
-    session -- "Result text" --> detail
-    session -. "Every 200th record, if survey not done" .-> survey
+    flashcards -- "Study or Learn more button" --> session["Flashcard session"]
+    session -- "Back" --> flashcards
+    session -- "Last card graded" --> done["Flashcards done (modal)"]
+    done -- "Back to decks" --> flashcards
+    session -- "Detail button or result text" --> detail
+    session -. "Every 200th graded card, if survey not done" .-> survey
 
-    detail -- "Explain button" --> phoneme["Phoneme (overlay)"]
+    detail -- "Explain button" --> phoneme["Phoneme (modal)"]
     progress -- "Phoneme row" --> phoneme
     about -. "Secret button, off in the scene" .-> secret["Secret (modal)"]
 ```

@@ -139,7 +139,7 @@ what the real one sends:
 - **ASA:** onboarding creates a user, a send reaches results, and the loading title moves to
   completed. Repeat with a second task, and with task 6, which has no picture.
 - **Profile:** opens with stats, retries after a failure, and reloads after a level change.
-- **Survey:** appears on every 50th successful recording.
+- **Survey:** appears on every 50th successful recording, and on every 200th graded flashcard.
 - **Account deletion:** confirmed by the server, then the onboarding gate runs again.
 
 ## Class mapping
@@ -155,8 +155,8 @@ what the real one sends:
 | `ASAPanel`                    | `ASATaskScreen`           | Screen   |
 | `FeedbackPanel`               | `ASAResultsScreen`        | Screen   |
 | `ASAProfilePanel`             | `ASAProfileScreen`        | Tab root |
-| `DetailScorePanel`            | `ScoreDetailScreen`       | Overlay  |
-| `PhonemePanel`                | `PhonemeScreen`           | Overlay  |
+| `DetailScorePanel`            | `ScoreDetailModal`        | Modal    |
+| `PhonemePanel`                | `PhonemeModal`            | Modal    |
 | `InfoPanel`                   | `AboutScreen`             | Overlay  |
 | `SurveyPopUpPanel`            | `SurveyModal`             | Modal    |
 | `SecretPopUpPanel`            | `SecretModal`             | Modal    |
@@ -216,7 +216,16 @@ See [Network responses](NAVIGATION.md#network-responses).
   headers. They had none, which left iPhone users only the tab bar.
 - **Recording:** leaving Freestyle, a flashcard session or NumberGame cancels any recording,
   matching what `ASAPanel.OnDisable` already does.
-- **Finished decks:** a long press that leaves nothing to study no longer opens the session.
+- **Extra cards:** each deck has a button that adds up to 50 new cards, shown once today's new cards are
+  done. It replaces the long press on a deck, which worked at any time.
+- **Deck progress:** every step towards learning a card counts, with one decimal. It was the whole
+  percentage of fully learned cards, which stayed at 0% for days.
+- **Flashcard score details:** a button next to the Finnish text opens them once there is a score. Before,
+  only the text could be tapped, and nothing showed that.
+- **Flashcard session:** shows how many cards there are, an icon while a score is on its way, and a modal
+  after the last card. Before, the screen closed without a word.
+- **Flashcard audio:** only plays when the learner taps its button. The option to play it automatically is
+  gone.
 - **`OnDisable` timing:** runs when the transition ends, up to 250 ms after navigating.
 - **Listeners:** Advanced's main buttons no longer stack listeners in `OnEnable`, so one Send
   tap posts the onboarding form once.

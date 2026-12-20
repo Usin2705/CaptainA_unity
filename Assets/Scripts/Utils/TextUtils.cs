@@ -83,12 +83,7 @@ public static class TextUtils
 
         for (int i = 0; i < scoreList.Count; i++)
         {
-            string phoneColor = Const.GOOD_COLOR;
-
-            if (scoreList[i] < Const.BAD_SCORE)
-                phoneColor = Const.BAD_COLOR;
-            else if (scoreList[i] < (Const.AVG_SCORE - avg_adjust))
-                phoneColor = Const.AVG_COLOR;
+            string phoneColor = ScoreColor(scoreList[i], avg_adjust);
 
             textResult += "<color=" + phoneColor + ">" + transcript[i].ToString() + "</color>";
         }
@@ -116,6 +111,29 @@ public static class TextUtils
         result = Regex.Replace(result, @"<\/?b>", "");
 
         return result;
+    }
+
+    /// <summary>The text colour for a score from 0 to 1.</summary>
+    /// <param name="averageAdjustment">Lowers the score that counts as good.</param>
+    public static string ScoreColor(float score, float averageAdjustment = 0f)
+    {
+        if (score < Const.BAD_SCORE)
+        {
+            return Const.BAD_COLOR;
+        }
+
+        return score < Const.AVG_SCORE - averageAdjustment ? Const.AVG_COLOR : Const.GOOD_COLOR;
+    }
+
+    /// <summary>
+    /// Formats a sound with its IPA symbol, or only the letter when the app does not explain it.
+    /// </summary>
+    public static string FormatPhoneme(string letter, string color)
+    {
+        SOPhonemeHelper helper = SOPhonemeHelper.Find(letter);
+        return helper != null
+            ? WrapPhonemeSO(helper, color, isBold: false)
+            : WrapTextColor(letter, color, isBold: false);
     }
 
     public static string WrapPhonemeSO(

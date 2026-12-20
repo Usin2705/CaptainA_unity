@@ -12,8 +12,6 @@ namespace SaySuomi.Screens
 {
     public class FreestyleScreen : AppScreen
     {
-        private const float WaitIconDegreesPerSecond = -22.5f;
-
         [SerializeField]
         private Button backButton;
 
@@ -77,7 +75,7 @@ namespace SaySuomi.Screens
         [SerializeField]
         private Recorder recorder;
 
-        [Tooltip("Spins while waiting for the server.")]
+        [Tooltip("Shown while waiting for the server.")]
         [SerializeField]
         private GameObject waitIconGO;
 
@@ -128,6 +126,10 @@ namespace SaySuomi.Screens
             ButtonWiring.Replace(recorder.StopButton, recording.Stop);
             ButtonWiring.Replace(recorder.RecordButton, OnRecordButtonClick);
             ButtonWiring.Replace(
+                sampleButtonGO.GetComponent<Button>(),
+                () => AudioManager.GetManager().PlayAudioClip(sampleClip)
+            );
+            ButtonWiring.Replace(
                 replayButtonGO.GetComponent<Button>(),
                 () => AudioManager.GetManager().PlayAudioClip(replayClip)
             );
@@ -158,15 +160,6 @@ namespace SaySuomi.Screens
         private void Update()
         {
             recording.Tick();
-
-            if (waitIconGO.activeSelf == true)
-            {
-                waitIconGO.transform.Rotate(
-                    0,
-                    0,
-                    WaitIconDegreesPerSecond * Time.unscaledDeltaTime
-                );
-            }
         }
 
         private void OnDisable()
@@ -242,7 +235,7 @@ namespace SaySuomi.Screens
 
             // Again can be tapped during a recording.
             recording.Cancel();
-            ResetWaitIcon();
+            waitIconGO.SetActive(false);
             ClearDebugText();
         }
 
@@ -252,59 +245,17 @@ namespace SaySuomi.Screens
             debugTextGO.GetComponent<TextMeshProUGUI>().text = "";
         }
 
-        public void ShowSampleIllustration(string word)
+        private void ShowSampleIllustration(string word)
         {
-            // Find the illustration and display it
-            Sprite newSprite = Resources.Load<Sprite>(Const.ILLUSTRATIONS_PATH + word);
-            if (newSprite)
-            {
-                illustrationGO.GetComponent<Image>().sprite = newSprite;
-                illustrationGO.SetActive(true);
-            }
-            else
-            {
-                // If the illustration is not found, disable the illustration GO
-                illustrationGO.SetActive(false);
-            }
+            Sprite sprite = WordMedia.FindIllustration(word);
+            illustrationGO.GetComponent<Image>().sprite = sprite;
+            illustrationGO.SetActive(sprite != null);
         }
 
-        public void ShowSampleAudio(string word)
+        private void ShowSampleAudio(string word)
         {
-            GetSampleClip(word);
-
-            if (sampleClip != null)
-            {
-                //Log.Info(nameof(FreestyleScreen), "Sample audio update");
-                sampleButtonGO.SetActive(true);
-
-                Button sampleButton = sampleButtonGO.transform.GetComponent<Button>();
-                // Need to remove old OnClick Listeners, otherwise it will keep adding up
-                sampleButton.onClick.RemoveAllListeners();
-                sampleButton.onClick.AddListener(() =>
-                    AudioManager.GetManager().PlayAudioClip(sampleClip)
-                );
-            }
-            else
-            {
-                sampleButtonGO.SetActive(false);
-            }
-        }
-
-        public void GetSampleClip(string word)
-        {
-            // Audio file name is the santinized word
-            // with lower case
-            string audioFileName = TextUtils.SantinizeText(word).ToLower();
-
-            // Load sample clip from the natural folder
-            sampleClip = Resources.Load<AudioClip>(Const.AUDIO_NATURAL_PATH + audioFileName);
-
-            // If the sample clip is not found in the natural folder
-            // try to find it in the AI folder
-            if (sampleClip == null)
-            {
-                sampleClip = Resources.Load<AudioClip>(Const.AUDIO_AI_PATH + audioFileName);
-            }
+            sampleClip = WordMedia.FindSample(word);
+            sampleButtonGO.SetActive(sampleClip != null);
         }
 
         private void OnInputTextFocus(TMP_InputField inputField)
@@ -404,15 +355,6 @@ namespace SaySuomi.Screens
             detailButtonGO.SetActive(false);
         }
 
-        private void ResetWaitIcon()
-        {
-            // Disable the wait icon
-            waitIconGO.SetActive(false);
-            // Reset the wait icon rotation
-            // Quaternion.identity is the default rotation (0, 0, 0)
-            waitIconGO.transform.rotation = Quaternion.identity;
-        }
-
         private IEnumerator ProcessRecording()
         {
             // PromptText doubles as this panel's status line: it is always visible and shows
@@ -436,11 +378,13 @@ namespace SaySuomi.Screens
                         // The wording lives here rather than in NetworkManager, because
                         // PromptText is this panel's element and only this panel knows it is
                         // a status line rather than an error-only label.
+                        ASRResult result = null;
                         if (serverOk)
                         {
+                            result = NetworkManager.GetManager().Pronunciation;
                             readAloudText.text = TextUtils.FormatTextResult(
                                 postedTranscript,
-                                NetworkManager.GetManager().Pronunciation.score
+                                result.score
                             );
 
                             promptText.text = "Here are your results. \n Great effort!";
@@ -453,7 +397,7 @@ namespace SaySuomi.Screens
                             promptText.text = NetworkManager.GetManager().LastError.Message;
                         }
 
-                        OnServerDone();
+                        OnServerDone(result);
                     }
                 );
 
@@ -464,17 +408,17 @@ namespace SaySuomi.Screens
             replayButtonGO.SetActive(replayClip != null);
         }
 
-        private void OnServerDone()
+        // The result is null when the recording could not be scored.
+        private void OnServerDone(ASRResult result)
         {
-            ResetWaitIcon();
+            waitIconGO.SetActive(false);
             recording.ShowRecordButton();
             againButtonGO.SetActive(true);
 
-            // Enable the detail button
-            // TODO: add a check to see if the detail results are available
-            if (replayClip != null)
+            bool hasDetails = result != null && replayClip != null;
+            detailButtonGO.SetActive(hasDetails);
+            if (hasDetails)
             {
-                detailButtonGO.SetActive(true);
                 // To be safe, remove all old listeners were add to this component
                 detailButtonGO.GetComponent<Button>().onClick.RemoveAllListeners();
                 // Add onclick to text result
@@ -483,8 +427,8 @@ namespace SaySuomi.Screens
                     .onClick.AddListener(() =>
                         Navigator
                             .GetManager()
-                            .Push<ScoreDetailScreen>()
-                            .Show(transcript, null, replayClip)
+                            .Open<ScoreDetailModal>()
+                            .Show(transcript, result, null, replayClip)
                     );
             }
         }

@@ -68,5 +68,4 @@ An `Animator` or legacy `Animation` that writes to a screen's root overrides the
 transition. If a screen animates its root, move the animated content into a child object.
 Animating children inside a screen is fine.
 
-`ScoreDetailScreen` and `PhonemeScreen` have these components on their roots, but no clip in
-the project writes to a screen root, so they do not conflict.
+`PhonemeModal` does this: its `Animation` is on `MouthImages`, not on the root.

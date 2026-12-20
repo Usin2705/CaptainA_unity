@@ -391,6 +391,10 @@ public class Card
     public int chapter; // This is the chapter of the card
     public string illustration; // This is the illustration file of the card, empty if there is nothing
 
+    public bool IsFrontFinnish => frontLanguage == "FI";
+
+    public string FinnishText => IsFrontFinnish ? frontText : backText;
+
     public override string ToString()
     {
         return $"Front Text: {frontText}\nBack Text: {backText}\nCard Type: {cardType}\nInterval: {interval}\nEase Factor: {easeFactor}\nRepetitions: {repetitions}\nNext Review Date Str: {nextReviewDateStr}\nFront Language: {frontLanguage}\nBack Language: {backLanguage}\nChapter: {chapter}\nIllustration: {illustration}";

@@ -1,10 +1,12 @@
-using System.Collections;
-using System.Collections.Generic;
+using SaySuomi.Utils;
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace SaySuomi.CoreTypes
 {
+    /// <summary>
+    /// Explains how to pronounce one letter, with pictures of the mouth. Each asset is named after its
+    /// letter, because <see cref="Find"/> loads it by name.
+    /// </summary>
     [CreateAssetMenu(menuName = "Phoneme Helper", fileName = "Phoneme Helper", order = 1)]
     public class SOPhonemeHelper : ScriptableObject
     {
@@ -29,14 +31,20 @@ namespace SaySuomi.CoreTypes
         [SerializeField]
         public Sprite side_2;
 
-        /*
-        *   Three option for animaClip:
-        *   1: Fixed interval animation change pic every 1/4 sec
-        *   2: Long Second animation change to second pic after 1/4 sec and keep it for 1sec
-        *   3: No animation: in this case we can leave it empty (tested and work just fine)
-        */
-
+        // One of the three clips in Assets/Animations:
+        // - "Fix Interval" switches between the two pictures every 0.75 seconds.
+        // - "Long Second" shows the second picture after 0.4 seconds, and keeps it for 1 second.
+        // - "PH_None" only shows the first picture.
         [SerializeField]
         public AnimationClip animaClip;
+
+        /// <summary>Loads the explanation of a letter, or returns null if there is none.</summary>
+        /// <param name="phoneme">The letter, in upper or lower case.</param>
+        public static SOPhonemeHelper Find(string phoneme)
+        {
+            return Resources.Load<SOPhonemeHelper>(
+                Const.PHONE_HELP_PATH + phoneme.ToLowerInvariant()
+            );
+        }
     }
 }

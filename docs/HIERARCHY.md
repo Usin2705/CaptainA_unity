@@ -26,7 +26,7 @@ Canvas
 ├── Tabs       HomeScreen, PracticeScreen, ASATaskListScreen, ASAProfileScreen
 ├── Screens    FreestyleScreen, FlashcardsScreen, FlashcardSessionScreen, NumberGameScreen,
 │              ASATaskScreen, ASAResultsScreen, ProgressScreen
-├── Overlays   ScoreDetailScreen, PhonemeScreen, AboutScreen
+├── Overlays   AboutScreen
 ├── Modals     ModalDim, then every modal
 └── TabBar     Home, Practice, Advanced, Profile
 ```
