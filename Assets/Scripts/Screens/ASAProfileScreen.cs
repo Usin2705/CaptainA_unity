@@ -1,6 +1,4 @@
-using System;
 using System.Collections;
-using System.Collections.Generic;
 using SaySuomi.Diagnostics;
 using SaySuomi.Managers;
 using SaySuomi.Modals;
@@ -26,11 +24,6 @@ namespace SaySuomi.Screens
     /// </summary>
     public class ASAProfileScreen : AppScreen
     {
-        // The server sends ranks up to this one exactly, and rounds the rest up (_RANK_RUNGS in
-        // app/utils/ranking.py). Only raise it once the server sends more of them exactly.
-        private const int LastExactRank = 3;
-
-        private const float RevealSeconds = 0.3f;
         private const float RingSeconds = 0.8f;
 
         [Header("Level")]
@@ -104,8 +97,6 @@ namespace SaySuomi.Screens
         [SerializeField]
         private FeedbackModal feedbackModal;
 
-        private readonly List<CanvasGroup> contentGroups = new();
-
         private ProfileLoadingModal loadingModal;
         private ModalScreen onboardingNeededModal;
 
@@ -116,7 +107,7 @@ namespace SaySuomi.Screens
         private LocalizedTextHelper noticeLabel;
 
         private TransitionRunner ringTransition;
-        private TransitionRunner revealTransition;
+        private ContentFade contentFade;
 
         // Whose level currentLevel is, because another account can sign up after a deletion.
         private string levelOwner;
@@ -142,7 +133,7 @@ namespace SaySuomi.Screens
 
             loadingModal = navigator.Get<ProfileLoadingModal>();
             ringTransition = new TransitionRunner(this);
-            revealTransition = new TransitionRunner(this);
+            contentFade = new ContentFade(this);
 
             levelDescriptionLabel = new LocalizedTextHelper(levelDescriptionText);
             performanceLabel = new LocalizedTextHelper(performanceText);
@@ -156,7 +147,7 @@ namespace SaySuomi.Screens
             ButtonWiring.Replace(revertLevelButton, () => ChangeLevel(-1));
 
             BindOnboardingNeededModal(navigator);
-            AddContentGroups(scrollRect.content);
+            AddFadingContent(scrollRect.content);
 
             ScrollDepthReporter.Attach(
                 scrollRect,
@@ -215,7 +206,7 @@ namespace SaySuomi.Screens
 
             // Hiding the screen stops its coroutines, which may be half done.
             ringTransition?.Snap();
-            revealTransition?.Snap();
+            contentFade?.Snap();
         }
 
         // Selecting the Profile tab closes the modal without leaving the profile, so it opens
@@ -230,16 +221,6 @@ namespace SaySuomi.Screens
             {
                 LoadProfile();
             }
-        }
-
-        private static int LevelIndex(string cefrLevel)
-        {
-            return Array.IndexOf(Const.ASA_LEVELS, cefrLevel);
-        }
-
-        private static string LevelName(string cefrLevel)
-        {
-            return cefrLevel?.Replace("_plus", "+") ?? "";
         }
 
         private void BindOnboardingNeededModal(Navigator navigator)
@@ -261,13 +242,13 @@ namespace SaySuomi.Screens
         }
 
         // Everything fades in with the profile except the settings button, which works without one.
-        private void AddContentGroups(RectTransform content)
+        private void AddFadingContent(RectTransform content)
         {
             foreach (Transform item in content)
             {
                 if (item != settingsButton.transform)
                 {
-                    contentGroups.Add(item.gameObject.AddComponent<CanvasGroup>());
+                    contentFade.Add(item.gameObject);
                 }
             }
         }
@@ -323,11 +304,11 @@ namespace SaySuomi.Screens
             bool hasComparison = profile.HasComparison;
 
             ShowLevel(profile.cefr_level);
-            revertLevelButton.gameObject.SetActive(CanStep(-1));
+            revertLevelButton.gameObject.SetActive(TargetLevel(-1) != null);
             advanceLevelButton.gameObject.SetActive(
                 hasComparison
                     && profile.percentile >= Const.ASA_ADVANCE_MIN_PERCENTILE
-                    && CanStep(1)
+                    && TargetLevel(1) != null
             );
 
             if (hasComparison)
@@ -340,7 +321,7 @@ namespace SaySuomi.Screens
                 ProfileNotices.ShowNoComparison(noticeLabel, profile);
             }
 
-            RevealContent(animate);
+            contentFade.Show(animate);
         }
 
         /// <summary>Shows why the request failed in place of a profile that never loaded.</summary>
@@ -354,7 +335,7 @@ namespace SaySuomi.Screens
             ShowNoticeInsteadOfComparison();
             ServerNotices.Show(noticeLabel, Network.LastError);
 
-            RevealContent(animate: true);
+            contentFade.Show(animate: true);
         }
 
         // Without a level this keeps currentLevel, so Revert is still offered to a learner the
@@ -370,7 +351,7 @@ namespace SaySuomi.Screens
             LocalizedString description = ProfileNotices.LevelDescription(cefrLevel);
 
             levelText.gameObject.SetActive(hasLevel);
-            levelText.text = LevelName(cefrLevel);
+            levelText.text = ASALevels.DisplayName(cefrLevel);
             levelDescriptionText.gameObject.SetActive(description != null);
             levelDescriptionLabel.SetText(description);
         }
@@ -383,7 +364,7 @@ namespace SaySuomi.Screens
             SetComparisonVisible(true);
             FillRing(ringStart, Mathf.Clamp01(profile.percentile), animate ? RingSeconds : 0f);
 
-            string level = LevelName(profile.cefr_level);
+            string level = ASALevels.DisplayName(profile.cefr_level);
 
             // Having no position is normal, so both rows stay. Neither explains it, because only
             // the lower half of a cohort gets none.
@@ -397,32 +378,7 @@ namespace SaySuomi.Screens
                     ? ProfileNotices.PositionLabel(level)
                     : ProfileNotices.NoPosition(level)
             );
-            ShowPosition(profile);
-        }
-
-        private void ShowPosition(ProfileResult profile)
-        {
-            if (!profile.HasTopRank)
-            {
-                positionLabel.SetPlainText("");
-                return;
-            }
-
-            int topRank = profile.display.top_rank;
-
-            if (topRank == 1)
-            {
-                positionLabel.SetText(ProfileNotices.FirstPlace());
-            }
-            else if (topRank <= LastExactRank)
-            {
-                positionLabel.SetPlainText($"#{topRank}");
-            }
-            else
-            {
-                // Rounded up, so "#5" would claim a place the learner may not have.
-                positionLabel.SetText(ProfileNotices.TopRank(topRank));
-            }
+            ProfileNotices.ShowPosition(positionLabel, profile);
         }
 
         private void ShowNoticeInsteadOfComparison()
@@ -453,69 +409,40 @@ namespace SaySuomi.Screens
         private void HideContent()
         {
             FillRing(0f, 0f, 0f);
-            revealTransition.Play(0f, SetContentAlpha, () => SetContentAlpha(0f));
+            contentFade.Hide();
         }
 
-        private void RevealContent(bool animate)
+        // Null when there is no such level, or the app has no address to send a level change to.
+        private string TargetLevel(int step)
         {
-            float from = contentGroups[0].alpha;
-
-            revealTransition.Play(
-                animate && from < 1f ? RevealSeconds : 0f,
-                t => SetContentAlpha(Mathf.Lerp(from, 1f, t)),
-                () => SetContentAlpha(1f)
-            );
-        }
-
-        private void SetContentAlpha(float alpha)
-        {
-            foreach (CanvasGroup group in contentGroups)
-            {
-                group.alpha = alpha;
-                group.blocksRaycasts = alpha > 0f;
-            }
-        }
-
-        /// <summary>
-        /// Whether the level above or below can be chosen. Going up stops at a ceiling. Going down
-        /// never has to be earned, so nobody is stuck at a level that is too hard.
-        /// </summary>
-        /// <param name="step">1 to go up, or -1 to go down.</param>
-        private bool CanStep(int step)
-        {
-            int level = LevelIndex(currentLevel);
-            int target = level + step;
-            bool isAboveCeiling = step > 0 && target > LevelIndex(Const.ASA_ADVANCE_CEILING);
-
-            return Network.CanSetLevel && level >= 0 && target >= 0 && !isAboveCeiling;
+            return Network.CanSetLevel ? ASALevels.Step(currentLevel, step) : null;
         }
 
         /// <summary>
         /// Moves the learner one level, then loads the profile again, because only the server knows
         /// how they compare with others at the new level.
+        ///
+        /// Runs on NetworkManager for the same reason as <see cref="LoadProfile"/>. The modal also
+        /// blocks the level buttons, so a second tap cannot send another change.
         /// </summary>
         /// <param name="step">1 to go up, or -1 to go down.</param>
         private void ChangeLevel(int step)
         {
-            if (!CanStep(step))
+            string targetLevel = TargetLevel(step);
+            if (targetLevel == null)
             {
                 Log.Warning(nameof(ASAProfileScreen), "Level change ignored: no such level.");
                 Log.Info(nameof(ASAProfileScreen), $"Step {step} from '{currentLevel}'");
                 return;
             }
 
-            string targetLevel = Const.ASA_LEVELS[LevelIndex(currentLevel) + step];
-
-            SetLevelButtonsInteractable(false);
             loadingModal.ShowLoading();
 
-            StartCoroutine(
+            Network.StartCoroutine(
                 Network.SetLevel(
                     targetLevel,
                     isStored =>
                     {
-                        SetLevelButtonsInteractable(true);
-
                         if (!isStored)
                         {
                             loadingModal.ShowFailed(Network.LastError);
@@ -528,12 +455,6 @@ namespace SaySuomi.Screens
                     }
                 )
             );
-        }
-
-        private void SetLevelButtonsInteractable(bool isInteractable)
-        {
-            advanceLevelButton.interactable = isInteractable;
-            revertLevelButton.interactable = isInteractable;
         }
     }
 }
