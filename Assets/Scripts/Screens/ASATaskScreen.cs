@@ -68,6 +68,8 @@ namespace SaySuomi.Screens
 
         private int taskIndex;
 
+        private AudioClip replayClip;
+
         private bool isReplaying;
 
         // What is left of the replay, in seconds.
@@ -145,6 +147,9 @@ namespace SaySuomi.Screens
             {
                 audioManager.DeleteAsaRecording();
             }
+
+            Destroy(replayClip);
+            replayClip = null;
 
             isReplaying = false;
         }
@@ -230,15 +235,21 @@ namespace SaySuomi.Screens
 
             // Shows the replay button once the audio has loaded. Any earlier, and a quick tap would
             // play the previous recording.
-            StartCoroutine(audioManager.LoadAudioClip(Const.ASA_FILENAME, replayButton.gameObject));
+            StartCoroutine(audioManager.LoadReplay(Const.ASA_FILENAME, OnReplayLoaded));
         }
 
-        // Only shows that the recording is playing. AudioManager.LoadAudioClip gave the replay
-        // button a second listener, which plays it.
+        private void OnReplayLoaded(AudioClip clip)
+        {
+            replayClip = clip;
+            replayButton.gameObject.SetActive(replayClip != null);
+        }
+
         private void StartReplay()
         {
+            AudioManager.GetManager().PlayAudioClip(replayClip);
+
             isReplaying = true;
-            replayTimeLeft = AudioManager.GetManager().GetReplayClip().length;
+            replayTimeLeft = replayClip.length;
             stopReplayButton.gameObject.SetActive(true);
         }
 

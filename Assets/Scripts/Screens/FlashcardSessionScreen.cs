@@ -1,4 +1,3 @@
-using System;
 using System.Collections;
 using SaySuomi.Diagnostics;
 using SaySuomi.Managers;
@@ -7,7 +6,6 @@ using SaySuomi.Navigation;
 using SaySuomi.Utils;
 using TMPro;
 using UnityEngine;
-using UnityEngine.Networking;
 using UnityEngine.UI;
 
 namespace SaySuomi.Screens
@@ -136,6 +134,10 @@ namespace SaySuomi.Screens
 
             ButtonWiring.Replace(showAnswerGO.GetComponent<Button>(), DisplayAnswer);
             ButtonWiring.Replace(recordButtonGO.GetComponent<Button>(), OnRecordButtonClick);
+            ButtonWiring.Replace(
+                replayButtonGO.GetComponent<Button>(),
+                () => AudioManager.GetManager().PlayAudioClip(replayClip)
+            );
             ButtonWiring.Replace(againButton, () => OnSubmitButtonClick(0));
             ButtonWiring.Replace(hardButton, () => OnSubmitButtonClick(3));
             ButtonWiring.Replace(goodButton, () => OnSubmitButtonClick(4));
@@ -513,7 +515,9 @@ namespace SaySuomi.Screens
                 // But the clip was trimmed & convert to wav in the above code
                 // so we RELOAD it back to clip again, which is a waste of processing
                 // but at least we got some nice trimmed audioclip
-                yield return StartCoroutine(LoadAudioClip(Const.REPLAY_FILENAME));
+                yield return AudioManager
+                    .GetManager()
+                    .LoadReplay(Const.REPLAY_FILENAME, clip => replayClip = clip);
 
                 recording.ShowRecordButton();
 
@@ -524,20 +528,7 @@ namespace SaySuomi.Screens
                     yield break;
                 }
 
-                Button replayButton = replayButtonGO.transform.GetComponent<Button>();
-                // To be safe, remove all old listeners were add to this component
-                replayButton.onClick.RemoveAllListeners();
-                if (replayClip != null)
-                {
-                    replayButton.onClick.AddListener(() =>
-                        AudioManager.GetManager().PlayAudioClip(replayClip)
-                    );
-                    replayButtonGO.SetActive(true);
-                }
-                else
-                {
-                    replayButtonGO.SetActive(false);
-                }
+                replayButtonGO.SetActive(replayClip != null);
 
                 // Look for the ResultTextButton (which will pop up the ScoreDetailScreen onclick)
                 Button resultTextButton = finnishCardText.transform.GetComponent<Button>();
@@ -626,64 +617,6 @@ namespace SaySuomi.Screens
         private void OnHideFinnishToggle(bool isHideText)
         {
             cardManager.SetFlashCardHideText(isHideText);
-        }
-
-        private IEnumerator LoadAudioClip(string filename)
-        /*
-        *   This one should be called inside the Panel (not AudioManager)
-        *   as it will update the replay audio with current replay audio
-        *   Calling it inside AudioManager will lead to a few seconds
-        *   of empty audioclip (somehow those wasn't trimmed in AudioManager
-        *   but was trimmed from the wav file.
-        *   Not very efficiency to reload but at least it work for now
-        */
-        {
-            if (!String.IsNullOrEmpty(filename))
-            {
-                string path = System.IO.Path.Combine(
-                    Application.persistentDataPath,
-                    filename.EndsWith(".wav") ? filename : filename + ".wav"
-                );
-
-                // Need the file:// for GetAudioClip
-                // TODO check with iOS version does it need sth similar
-                using (
-                    var uwr = UnityWebRequestMultimedia.GetAudioClip(
-                        "file://" + path,
-                        AudioType.WAV
-                    )
-                )
-                {
-                    ((DownloadHandlerAudioClip)uwr.downloadHandler).streamAudio = true;
-
-                    yield return uwr.SendWebRequest();
-
-                    if (
-                        uwr.result == UnityWebRequest.Result.ConnectionError
-                        || uwr.result == UnityWebRequest.Result.ProtocolError
-                    )
-                    {
-                        Log.Error(
-                            nameof(FlashcardSessionScreen),
-                            "Failed to reload replay audio clip"
-                        );
-                        Log.Error(nameof(FlashcardSessionScreen), uwr.result);
-                        Log.Info(nameof(FlashcardSessionScreen), path);
-                        yield break;
-                    }
-
-                    DownloadHandlerAudioClip dlHandler = (DownloadHandlerAudioClip)
-                        uwr.downloadHandler;
-
-                    if (dlHandler.isDone)
-                    {
-                        Log.Info(nameof(FlashcardSessionScreen), "Replay audio clip is loaded");
-                        replayClip = dlHandler.audioClip;
-                    }
-                }
-
-                yield break;
-            }
         }
     }
 }

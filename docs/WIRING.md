@@ -203,6 +203,8 @@ microphone runs, and brings the button back when a recording fails.
 2. Call `Begin` from the record button, `Stop` from the stop button, `Tick` from `Update`, and `Cancel`
    from `OnDisable`. Also call `Cancel` when the text to read changes during a recording.
 3. In `onRecorded`, use the audio, then call `ShowRecordButton` when the learner may record again.
+   To offer a replay, save the recording and load it with `AudioManager.LoadReplay`. Keep the clip in
+   the screen, and show the replay button only when the clip is not null.
 4. In `onFailed`, hide the replay. There is no microphone, or nothing was captured, so the only audio
    left is from the previous attempt.
 

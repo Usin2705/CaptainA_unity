@@ -86,6 +86,7 @@ namespace SaySuomi.Screens
         private GameObject debugTextGO;
 
         private AudioClip sampleClip;
+        private AudioClip replayClip;
 
         private RecordingControl recording;
         private string transcript;
@@ -126,6 +127,10 @@ namespace SaySuomi.Screens
             startButton.onClick.AddListener(OnStartButtonClick);
             ButtonWiring.Replace(recorder.StopButton, recording.Stop);
             ButtonWiring.Replace(recorder.RecordButton, OnRecordButtonClick);
+            ButtonWiring.Replace(
+                replayButtonGO.GetComponent<Button>(),
+                () => AudioManager.GetManager().PlayAudioClip(replayClip)
+            );
             againButtonGO.GetComponent<Button>().onClick.AddListener(OnAgainButtonClick);
         }
 
@@ -452,10 +457,11 @@ namespace SaySuomi.Screens
                     }
                 );
 
-            replayButtonGO.transform.GetComponent<Button>().onClick.RemoveAllListeners();
             yield return AudioManager
                 .GetManager()
-                .LoadAudioClip(Const.REPLAY_FILENAME, replayButtonGO);
+                .LoadReplay(Const.REPLAY_FILENAME, clip => replayClip = clip);
+
+            replayButtonGO.SetActive(replayClip != null);
         }
 
         private void OnServerDone()
@@ -466,7 +472,6 @@ namespace SaySuomi.Screens
 
             // Enable the detail button
             // TODO: add a check to see if the detail results are available
-            AudioClip replayClip = AudioManager.GetManager().GetReplayClip();
             if (replayClip != null)
             {
                 detailButtonGO.SetActive(true);
@@ -479,7 +484,7 @@ namespace SaySuomi.Screens
                         Navigator
                             .GetManager()
                             .Push<ScoreDetailScreen>()
-                            .Show(transcript, null, AudioManager.GetManager().GetReplayClip())
+                            .Show(transcript, null, replayClip)
                     );
             }
         }

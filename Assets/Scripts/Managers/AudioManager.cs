@@ -3,7 +3,6 @@ using SaySuomi.Diagnostics;
 using SaySuomi.Utils;
 using UnityEngine;
 using UnityEngine.Networking;
-using UnityEngine.UI;
 #if UNITY_ANDROID && !UNITY_EDITOR
 using UnityEngine.Android;
 #endif
@@ -19,8 +18,6 @@ namespace SaySuomi.Managers
 
         private AudioSource audioSource;
 
-        private AudioClip replayClip;
-
         // The microphone actually in use, captured when recording starts so that stopping and
         // polling both address the same device the whole way through.
         private string recordingDevice;
@@ -33,15 +30,6 @@ namespace SaySuomi.Managers
 
         // True from saving an ASA recording until it is deleted.
         private bool hasAsaRecording;
-
-        // The replay handler this class added, and the button it went on. Kept so it can be
-        // taken off again: LoadAudioClip runs once per recording, and without this each run
-        // left another copy behind. Two copies means two Stop-then-Play pairs in one frame,
-        // which is audible as a stutter, and it got worse with every recording in a session.
-        // FreestyleScreen happened to be safe only because it clears the button first; ASATaskScreen did
-        // not, so the leak lived there.
-        private Button replayButton;
-        private UnityEngine.Events.UnityAction replayHandler;
 
         private void Awake()
         {
@@ -158,11 +146,6 @@ namespace SaySuomi.Managers
             audioSource.PlayOneShot(audioClip, 1.0f);
         }
 
-        public AudioClip GetReplayClip()
-        {
-            return replayClip;
-        }
-
         // Record ASA audio and send it to server
         // This is the one we have been using so far
         public void GetAudioAndPost_ASA(int taskId, System.Action<bool> OnServerDone = null)
@@ -263,14 +246,11 @@ namespace SaySuomi.Managers
         {
             audioSource.Stop();
 
-            // Without one, the clips belong to Freestyle, which still offers them for replay.
+            // Without one, the clip is a recording from another screen.
             if (hasAsaRecording)
             {
                 Destroy(audioSource.clip);
                 audioSource.clip = null;
-
-                Destroy(replayClip);
-                replayClip = null;
 
                 hasAsaRecording = false;
             }
@@ -294,72 +274,38 @@ namespace SaySuomi.Managers
             }
         }
 
-        public IEnumerator LoadAudioClip(string filename, GameObject replayButtonGO)
+        /// <summary>
+        /// Loads a saved recording, so that the learner can listen to it. The file is used because
+        /// saving trims it, and the recording in memory still has its silence.
+        /// </summary>
+        /// <param name="filename">The name it was saved with, without the extension.</param>
+        /// <param name="onLoaded">Receives the clip, or null when it could not be loaded.</param>
+        public IEnumerator LoadReplay(string filename, System.Action<AudioClip> onLoaded)
         {
-            if (!string.IsNullOrEmpty(filename))
+            string path = System.IO.Path.Combine(Application.persistentDataPath, filename + ".wav");
+
+            // GetAudioClip needs the file:// in front.
+            using UnityWebRequest request = UnityWebRequestMultimedia.GetAudioClip(
+                "file://" + path,
+                AudioType.WAV
+            );
+
+            DownloadHandlerAudioClip handler = (DownloadHandlerAudioClip)request.downloadHandler;
+            handler.streamAudio = true;
+
+            yield return request.SendWebRequest();
+
+            if (request.result != UnityWebRequest.Result.Success)
             {
-                string path = System.IO.Path.Combine(
-                    Application.persistentDataPath,
-                    filename.EndsWith(".wav") ? filename : filename + ".wav"
+                Log.Error(
+                    nameof(AudioManager),
+                    $"Could not load the replay: {request.error} ({path})"
                 );
-
-                // Need the file:// for GetAudioClip
-                using (
-                    UnityWebRequest uwr = UnityWebRequestMultimedia.GetAudioClip(
-                        "file://" + path,
-                        AudioType.WAV
-                    )
-                )
-                {
-                    ((DownloadHandlerAudioClip)uwr.downloadHandler).streamAudio = true;
-
-                    yield return uwr.SendWebRequest();
-
-                    if (
-                        uwr.result == UnityWebRequest.Result.ConnectionError
-                        || uwr.result == UnityWebRequest.Result.ProtocolError
-                    )
-                    {
-                        Log.Error(nameof(AudioManager), "Failed to reload replay audio clip");
-                        Log.Error(nameof(AudioManager), uwr.result);
-                        Log.Info(nameof(AudioManager), path);
-                        replayClip = null;
-                        if (replayButtonGO != null)
-                        {
-                            replayButtonGO.SetActive(false);
-                        }
-                        yield break;
-                    }
-
-                    DownloadHandlerAudioClip dlHandler = (DownloadHandlerAudioClip)
-                        uwr.downloadHandler;
-
-                    if (dlHandler.isDone)
-                    {
-                        Log.Info(nameof(AudioManager), "Replay audio clip is loaded");
-                        replayClip = dlHandler.audioClip;
-                        if (replayButtonGO != null)
-                        {
-                            // Take the previous one off before adding another. Not
-                            // RemoveAllListeners: the panel owning this button has its own
-                            // handler on it - ASATaskScreen drives the replay progress bar from
-                            // one - and clearing the lot would silently break that.
-                            if (replayButton != null && replayHandler != null)
-                            {
-                                replayButton.onClick.RemoveListener(replayHandler);
-                            }
-
-                            replayButton = replayButtonGO.transform.GetComponent<Button>();
-                            replayHandler = () => GetManager().PlayAudioClip(replayClip);
-                            replayButton.onClick.AddListener(replayHandler);
-
-                            replayButtonGO.SetActive(true);
-                        }
-                    }
-                }
-
+                onLoaded(null);
                 yield break;
             }
+
+            onLoaded(handler.audioClip);
         }
 
         /// <summary>

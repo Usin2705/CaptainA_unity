@@ -1,6 +1,4 @@
-using System;
 using System.Collections;
-using System.IO;
 using SaySuomi.CoreTypes;
 using SaySuomi.Diagnostics;
 using SaySuomi.Managers;
@@ -8,8 +6,6 @@ using SaySuomi.Navigation;
 using SaySuomi.Utils;
 using TMPro;
 using UnityEngine;
-using UnityEngine.Diagnostics;
-using UnityEngine.Networking;
 using UnityEngine.UI;
 
 namespace SaySuomi.Screens
@@ -81,6 +77,10 @@ namespace SaySuomi.Screens
             ButtonWiring.Replace(
                 recordButtonGO.GetComponent<Button>(),
                 () => recording.Begin(recordingTime)
+            );
+            ButtonWiring.Replace(
+                replayButtonGO.GetComponent<Button>(),
+                () => AudioManager.GetManager().PlayAudioClip(replayClip)
             );
             ButtonWiring.Replace(newButton, OnNewButtonClick);
         }
@@ -235,7 +235,9 @@ namespace SaySuomi.Screens
                     );
                 yield return new WaitForSeconds(0.2f);
 
-                yield return StartCoroutine(LoadAudioClip(Const.NUMBERGAME_FILENAME));
+                yield return AudioManager
+                    .GetManager()
+                    .LoadReplay(Const.NUMBERGAME_FILENAME, clip => replayClip = clip);
                 recording.ShowRecordButton();
 
                 // The replay is of the previous number.
@@ -245,19 +247,7 @@ namespace SaySuomi.Screens
                     yield break;
                 }
 
-                Button replayButton = replayButtonGO.transform.GetComponent<Button>();
-                replayButton.onClick.RemoveAllListeners();
-                if (replayClip != null)
-                {
-                    replayButton.onClick.AddListener(() =>
-                        AudioManager.GetManager().PlayAudioClip(replayClip)
-                    );
-                    replayButtonGO.SetActive(true);
-                }
-                else
-                {
-                    replayButtonGO.SetActive(false);
-                }
+                replayButtonGO.SetActive(replayClip != null);
             }
         }
 
@@ -294,61 +284,6 @@ namespace SaySuomi.Screens
             // The only recording left is the previous attempt.
             replayClip = null;
             replayButtonGO.SetActive(false);
-        }
-
-        private IEnumerator LoadAudioClip(string filename)
-        /*
-        *   This one should be called inside the Panel (not AudioManager)
-        *   as it will update the replay audio with current replay audio
-        *   Calling it inside AudioManager will lead to a few seconds
-        *   of empty audioclip (somehow those wasn't trimmed in AudioManager
-        *   but was trimmed from the wav file.
-        *   Not very efficiency to reload but at least it work for now
-        */
-        {
-            if (!String.IsNullOrEmpty(filename))
-            {
-                string path = System.IO.Path.Combine(
-                    Application.persistentDataPath,
-                    filename.EndsWith(".wav") ? filename : filename + ".wav"
-                );
-
-                // Need the file:// for GetAudioClip
-                // TODO check with iOS version does it need sth similar
-                using (
-                    var uwr = UnityWebRequestMultimedia.GetAudioClip(
-                        "file://" + path,
-                        AudioType.WAV
-                    )
-                )
-                {
-                    ((DownloadHandlerAudioClip)uwr.downloadHandler).streamAudio = true;
-
-                    yield return uwr.SendWebRequest();
-
-                    if (
-                        uwr.result == UnityWebRequest.Result.ConnectionError
-                        || uwr.result == UnityWebRequest.Result.ProtocolError
-                    )
-                    {
-                        Log.Error(nameof(NumberGameScreen), "Failed to reload replay audio clip");
-                        Log.Error(nameof(NumberGameScreen), uwr.result);
-                        Log.Info(nameof(NumberGameScreen), path);
-                        yield break;
-                    }
-
-                    DownloadHandlerAudioClip dlHandler = (DownloadHandlerAudioClip)
-                        uwr.downloadHandler;
-
-                    if (dlHandler.isDone)
-                    {
-                        Log.Info(nameof(NumberGameScreen), "Replay audio clip is loaded");
-                        replayClip = dlHandler.audioClip;
-                    }
-                }
-
-                yield break;
-            }
         }
     }
 }
