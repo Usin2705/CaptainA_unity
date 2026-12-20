@@ -11,11 +11,13 @@ How navigation is animated. The animations use coroutines, with no extra package
 | Change tab               | Like a push to a tab further right, or like back otherwise        | 250 ms   |
 | Open or close an overlay | Slides up from the bottom, or back down                           | 250 ms   |
 | Open or close a modal    | Modal fades and scales from 95%, and the dim fades                | 200 ms   |
+| Background form error    | Space opens under the questions, then the text fades in           | 200 ms   |
 | App launch or quit       | None                                                              | –        |
 
-Durations are constants in `ScreenTransitions`, and 0 makes a transition instant. All
-animations use unscaled time and an ease-out curve. They change a screen's `CanvasGroup`
-and root `RectTransform`.
+Durations are constants in `ScreenTransitions`, except the form error's, which is in
+`ASAOnboarding`. 0 makes a transition instant. All animations use unscaled time and an
+ease-out curve. Navigation animations change a screen's `CanvasGroup` and root
+`RectTransform`.
 
 `Navigator` runs screen and overlay animations and `ModalHost` runs modal ones. Both stay
 active, so an animation survives its screen being disabled.

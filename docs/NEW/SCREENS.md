@@ -29,7 +29,7 @@ Every screen and modal in the app, and how they connect.
 | Survey                | `SurveyModal`        | Recording count | Closes                                                       |
 | Secret                | `SecretModal`        | Info            | Closes                                                       |
 | Consent               | `ASAOnboarding`      | Task list       | Same as Refuse: goes to Home                                 |
-| Background form       | `ASAOnboarding`      | Task list       | Goes to Home, blocked while sending                          |
+| Background form       | `ASAOnboarding`      | Task list       | Returns to the consent sheet, blocked while sending          |
 | Task loading          | `TaskSendingModal`   | Task            | Blocked until an error                                       |
 | Overall feedback      | `ModalScreen.Attach` | Task list       | Closes, counts as declining                                  |
 | Results info          | `ModalScreen.Attach` | Results         | Closes                                                       |
@@ -102,7 +102,7 @@ flowchart TD
     consent -- "Accept" --> form
     consent -- "Refuse or back" --> home["Home"]
     form -- "Server confirms user" --> list
-    form -- "Back" --> home
+    form -- "Back" --> consent
 
     list -- "Back" --> home
     list -- "Task 1 to 6" --> task["Task"]
@@ -116,19 +116,20 @@ flowchart TD
 ```
 
 The task list is the Advanced tab's root, and `ASAOnboarding` opens the forms over it each time it
-opens, so the tasks are never usable before both are done. Closing either form unfinished goes to
-Home rather than revealing the list. Consent missing with the form marked complete opens the consent
-sheet, and accepting it asks for the form again, because accepting creates a user the server has
-not seen yet.
+opens, so the tasks are never usable before both are done. Back goes from the form to the consent
+sheet, and from there to Home, rather than revealing the list. Returning to the sheet takes the
+consent back, but keeps the answers on the form.
 
 The task and results screens check the same two forms each time they would open, or show again on
 back, and show the task list instead while either is missing. Selecting the Advanced tab while a
 form is open closes it, so the task list opens the missing form again rather than revealing the
 tasks.
 
-Consent expires if the background form is not sent within 72 hours. It is checked when the task list
-opens and when the form is sent. An expired consent is cleared with its guid, and the consent sheet
-opens again. Once the form has been sent, consent does not expire.
+Continue only records the time of the consent in memory. Send then stores it with a new guid and the
+time the form was sent, and a failed send removes them again. Closing the app before the server
+confirms the user therefore starts over from the consent sheet. Selecting another tab keeps the
+consent for up to 72 hours while the app runs, which is checked when the task list opens and when
+the form is sent.
 
 ## Profile
 

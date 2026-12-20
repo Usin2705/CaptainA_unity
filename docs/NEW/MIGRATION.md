@@ -215,7 +215,7 @@ See [Network responses](NAVIGATION.md#network-responses).
 - **Error banners on the task list:** sit about 75 units lower, matching the profile's.
 - **Spinner:** rotates during a level change, because it now lives on the loading popup.
 - **Consent and Background popups:** can be closed with back, except while the form is sending.
-  Consent behaves like Refuse.
+  Consent behaves like Refuse, and Background returns to the consent sheet.
 - **Re-tapping a tab** on its root does nothing. Today it re-runs the panel's lifecycle.
 - **Hidden screens:** a screen below a `Screen` layer entry is now disabled, so its
   `OnEnable` runs again on return. Today `CardDeckPanel` and others stay active.

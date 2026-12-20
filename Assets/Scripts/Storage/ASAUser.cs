@@ -1,3 +1,4 @@
+using System;
 using SaySuomi.UserBehaviour;
 using UnityEngine;
 
@@ -39,6 +40,21 @@ namespace SaySuomi.Storage
         internal static string ConsentTimestamp => PlayerPrefs.GetString(ConsentTimestampKey);
 
         internal static string BackgroundTimestamp => PlayerPrefs.GetString(BackgroundTimestampKey);
+
+        /// <summary>
+        /// Stores a new user with a new guid, just before they are sent to the server. They only
+        /// count as onboarded once the server has confirmed them.
+        /// </summary>
+        internal static void Create(DateTime consentGivenAt, DateTime formSentAt)
+        {
+            PlayerPrefs.SetString(GuidKey, System.Guid.NewGuid().ToString());
+            PlayerPrefs.SetString(AppVersionKey, Application.version);
+            PlayerPrefs.SetInt(ConsentGivenKey, 1);
+            PlayerPrefs.SetString(ConsentTimestampKey, consentGivenAt.ToString("o"));
+            PlayerPrefs.SetInt(BackgroundCompletedKey, 0);
+            PlayerPrefs.SetString(BackgroundTimestampKey, formSentAt.ToString("o"));
+            PlayerPrefs.Save();
+        }
 
         /// <summary>
         /// Removes the user from this device, so onboarding starts again. Data from the rest of the

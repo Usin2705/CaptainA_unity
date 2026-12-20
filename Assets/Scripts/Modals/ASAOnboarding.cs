@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using SaySuomi.Managers;
 using SaySuomi.Navigation;
 using SaySuomi.Networking;
 using SaySuomi.Screens;
 using SaySuomi.Storage;
+using SaySuomi.Transitions;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -15,11 +15,13 @@ namespace SaySuomi.Modals
 {
     /// <summary>
     /// The consent sheet and background form, which a learner completes before using the
-    /// assessment. ASATaskListScreen opens whichever is still owed each time it opens, and
-    /// closing either one unfinished leaves the tab.
+    /// assessment. ASATaskListScreen opens whichever is still owed each time it opens. Going back
+    /// from the form returns to the consent sheet, and going back from the sheet leaves the tab.
     /// </summary>
     public class ASAOnboarding : MonoBehaviour
     {
+        private const float ErrorSeconds = 0.2f;
+
         // Consent not followed by the background form within this time is asked for again.
         private static readonly TimeSpan ConsentLifetime = TimeSpan.FromHours(72);
 
@@ -47,6 +49,10 @@ namespace SaySuomi.Modals
         [Header("Background Form Modal")]
         [SerializeField]
         private GameObject backgroundPopUpGO;
+
+        [Tooltip("Returns to the consent sheet.")]
+        [SerializeField]
+        private Button backgroundBackButton;
 
         [Tooltip("Each toggle needs an OptionValue holding the value sent to the server.")]
         [SerializeField]
@@ -78,14 +84,23 @@ namespace SaySuomi.Modals
         private ModalScreen consentModal;
         private ModalScreen backgroundModal;
 
+        // When Continue was pressed on the consent sheet. Stored with the form when it is sent, so
+        // an unfinished sign-up leaves nothing on the device.
+        private DateTime? consentGivenAt;
+
+        private ToggleGroup[] requiredOptions;
+        private bool isSending;
+
+        // Sets how much room the error takes from the questions above it.
+        private LayoutElement errorSpace;
+        private TransitionRunner errorTransition;
+
         private Action onCompleted;
 
-        private static bool HasConsent => PlayerPrefs.GetInt("ConsentGiven", 0) == 1;
-
-        private static bool HasSentForm => PlayerPrefs.GetInt("BackgroundFormCompleted", 0) == 1;
-
         /// <summary>True once both forms are done, so the learner has an account on the server.</summary>
-        public static bool IsComplete => HasConsent && HasSentForm;
+        public static bool IsComplete =>
+            PlayerPrefs.GetInt("ConsentGiven", 0) == 1
+            && PlayerPrefs.GetInt("BackgroundFormCompleted", 0) == 1;
 
         /// <summary>
         /// The task list while either form is missing, otherwise null. Screens past the forms
@@ -93,6 +108,12 @@ namespace SaySuomi.Modals
         /// </summary>
         public static AppScreen TaskListUntilComplete =>
             IsComplete ? null : Navigator.GetManager().Get<ASATaskListScreen>();
+
+        // Duration ignores the sign, so a clock that was set wrong cannot keep the consent valid
+        // for years.
+        private bool HasPendingConsent =>
+            consentGivenAt is DateTime givenAt
+            && (DateTime.UtcNow - givenAt).Duration() < ConsentLifetime;
 
         /// <summary>
         /// Wires the forms. ASATaskListScreen calls this from its own Bind, because Navigator
@@ -107,6 +128,7 @@ namespace SaySuomi.Modals
             ButtonWiring.Replace(acceptButton, AcceptConsent);
             ButtonWiring.Replace(refuseButton, () => Navigator.GetManager().Back());
             ButtonWiring.Replace(linkButton, LinkButtonPressed);
+            ButtonWiring.Replace(backgroundBackButton, () => Navigator.GetManager().Back());
             ButtonWiring.Replace(sendButton, GetUserInput);
 
             // Continue follows the checkbox rather than being live from the start. Consent
@@ -114,66 +136,48 @@ namespace SaySuomi.Modals
             // the disabled button is what tells the user why nothing happened.
             consentReadToggle.onValueChanged.AddListener(isOn => acceptButton.interactable = isOn);
 
+            requiredOptions = new[] { genderOptions, ageOptions, selfAssessmentOptions };
+            foreach (ToggleGroup options in requiredOptions)
+            {
+                foreach (Toggle toggle in options.GetComponentsInChildren<Toggle>(true))
+                {
+                    toggle.onValueChanged.AddListener(_ => UpdateSendButton());
+                }
+            }
+
+            motherTongueOptions.onValueChanged.AddListener(_ => UpdateSendButton());
+
+            errorSpace = errorMessage.GetComponent<LayoutElement>();
+            errorTransition = new TransitionRunner(this);
+
             consentModal = ModalScreen.Attach(consentPopUpGO);
             backgroundModal = ModalScreen.Attach(backgroundPopUpGO);
 
-            // Accept and Send record their step before closing their form, so only an
-            // unfinished form leaves. Refuse, back and a tap on the dim all come through here.
-            consentModal.OnBack = () => LeaveUnless(HasConsent);
-            backgroundModal.OnBack = () => LeaveUnless(HasSentForm);
+            // Accept and Send record their step before closing their form, so only an unfinished
+            // form goes back a step. Refuse, back and a tap on the dim all come through here.
+            consentModal.OnBack = () => LeaveUnless(HasPendingConsent);
+            backgroundModal.OnBack = () => ReturnToConsentUnless(IsComplete);
         }
 
         /// <summary>Opens the form the learner still owes. Returns false once both are done.</summary>
         public bool ShowIfNeeded()
         {
-            ResetExpiredConsent();
-
-            if (!HasConsent)
-            {
-                ResetConsentSheet();
-                Navigator.GetManager().Open(consentModal);
-                return true;
-            }
-
-            if (!HasSentForm)
-            {
-                OpenBackgroundForm();
-                return true;
-            }
-
-            return false;
-        }
-
-        /// <summary>
-        /// Forgets a consent given 72 hours ago or more if the background form was never sent.
-        /// The guid made with it goes too, as the server has not seen it yet. Returns true if
-        /// the consent was reset.
-        /// </summary>
-        private static bool ResetExpiredConsent()
-        {
-            if (!HasConsent || HasSentForm || !IsConsentExpired())
+            if (IsComplete)
             {
                 return false;
             }
 
-            Debug.Log("Onboarding: consent expired before the background form was sent.");
-            ASAUser.Clear();
+            if (HasPendingConsent)
+            {
+                OpenBackgroundForm();
+            }
+            else
+            {
+                ResetConsentSheet();
+                Navigator.GetManager().Open(consentModal);
+            }
+
             return true;
-        }
-
-        private static bool IsConsentExpired()
-        {
-            bool hasTime = DateTime.TryParse(
-                PlayerPrefs.GetString("ConsentTimestamp", ""),
-                CultureInfo.InvariantCulture,
-                DateTimeStyles.RoundtripKind,
-                out DateTime givenAt
-            );
-
-            // Without a readable time there is no telling how old the consent is. Duration
-            // ignores the sign, so a clock that was set wrong cannot keep it valid for years.
-            return !hasTime
-                || (DateTime.UtcNow - givenAt.ToUniversalTime()).Duration() >= ConsentLifetime;
         }
 
         // The task list is only for learners who have done both forms, so closing one
@@ -190,6 +194,27 @@ namespace SaySuomi.Modals
             return true;
         }
 
+        // Takes the consent back, because refusing on the sheet would otherwise close it as if it
+        // had been accepted.
+        private bool ReturnToConsentUnless(bool isDone)
+        {
+            if (isDone)
+            {
+                return false;
+            }
+
+            ReopenConsent();
+            return true;
+        }
+
+        // The answers on the form are kept, so the learner only has to accept again and send.
+        private void ReopenConsent()
+        {
+            consentGivenAt = null;
+            Navigator.GetManager().PopToRoot();
+            ShowIfNeeded();
+        }
+
         // The sheet is a single reused object, so clear it every time it opens. Without this
         // a user who ticked the box, backed out, and came back would find Continue already
         // enabled and could consent without seeing the notice again.
@@ -201,7 +226,8 @@ namespace SaySuomi.Modals
 
         private void OpenBackgroundForm()
         {
-            errorMessage.enabled = false;
+            HideError();
+            UpdateSendButton();
             Navigator.GetManager().Open(backgroundModal);
         }
 
@@ -214,21 +240,7 @@ namespace SaySuomi.Modals
 
         private void AcceptConsent()
         {
-            // Create new user after consent has been given
-            string guid = Guid.NewGuid().ToString();
-            PlayerPrefs.SetString("UserGuid", guid);
-
-            PlayerPrefs.SetInt("ConsentGiven", 1);
-
-            // The server has not heard of the new guid until the form is sent, so the form is
-            // owed again even if partly cleared PlayerPrefs still mark it as sent.
-            PlayerPrefs.SetInt("BackgroundFormCompleted", 0);
-
-            PlayerPrefs.SetString("AppVersion", Application.version);
-
-            string timestamp = System.DateTime.UtcNow.ToString("o");
-            PlayerPrefs.SetString("ConsentTimestamp", timestamp);
-            PlayerPrefs.Save();
+            consentGivenAt = DateTime.UtcNow;
 
             Navigator.GetManager().Back();
             OpenBackgroundForm();
@@ -236,22 +248,14 @@ namespace SaySuomi.Modals
 
         private void GetUserInput()
         {
-            // The form can stay open in the background past the limit. The answers are kept, so
-            // the learner only has to accept again and send.
-            if (ResetExpiredConsent())
+            // The form can stay open in the background past the limit.
+            if (!HasPendingConsent)
             {
-                Navigator.GetManager().PopToRoot();
-                ShowIfNeeded();
+                ReopenConsent();
                 return;
             }
 
-            // Set all relevant values for the user based on filled background form
-            bool isValid = ValidateInformation();
-            if (!isValid)
-            {
-                return;
-            }
-
+            // Send is only enabled once every required question has an answer.
             var gender = genderOptions
                 .ActiveToggles()
                 .FirstOrDefault()
@@ -276,9 +280,8 @@ namespace SaySuomi.Modals
                 .gameObject.GetComponent<OptionValue>()
                 .value;
 
-            string timestamp = System.DateTime.UtcNow.ToString("o");
-            PlayerPrefs.SetString("BackgroundTimestamp", timestamp);
-            PlayerPrefs.Save();
+            // The request reads the guid, consent and timestamps from here.
+            ASAUser.Create(consentGivenAt.Value, DateTime.UtcNow);
 
             string motherWrapped = string.Join("\n", motherTongue);
 
@@ -299,8 +302,9 @@ namespace SaySuomi.Modals
             // user into the assessment with a guid the server had never heard of. Every
             // assessment then answered 404, and because the form was already flagged complete
             // the app never asked again: a permanent dead end that only a reinstall cleared.
-            sendButton.interactable = false;
-            errorMessage.enabled = false;
+            isSending = true;
+            UpdateSendButton();
+            FadeOutError();
 
             // Back waits too, because leaving now would reveal the task list behind the
             // learner when the server answers.
@@ -315,11 +319,13 @@ namespace SaySuomi.Modals
                         backgroundFormData,
                         serverOk =>
                         {
-                            sendButton.interactable = true;
+                            isSending = false;
+                            UpdateSendButton();
                             backgroundModal.Dismissible = true;
 
                             if (!serverOk)
                             {
+                                ASAUser.Clear();
                                 ShowOnboardingError();
                                 return;
                             }
@@ -327,6 +333,9 @@ namespace SaySuomi.Modals
                             // Only now is the user real on the server.
                             PlayerPrefs.SetInt("BackgroundFormCompleted", 1);
                             PlayerPrefs.Save();
+
+                            // A new sign-up after deleting the account needs its own consent.
+                            consentGivenAt = null;
                             onCompleted?.Invoke();
 
                             // The task list is already open underneath.
@@ -349,25 +358,70 @@ namespace SaySuomi.Modals
                 reason += $"\n({error.Type})";
             }
 
-            errorMessage.text = reason;
-            errorMessage.enabled = true;
+            RevealError(reason);
         }
 
-        private bool ValidateInformation()
+        // The space opens before the text appears, so the questions above it do not jump.
+        private void RevealError(string message)
         {
-            // Every remaining question is mandatory except other languages, which is an
-            // open-ended field the user is allowed to leave blank.
-            if (
-                genderOptions.AnyTogglesOn()
-                && ageOptions.AnyTogglesOn()
-                && selfAssessmentOptions.AnyTogglesOn()
-                && !string.IsNullOrWhiteSpace(motherTongueOptions.text)
-            )
+            errorTransition.Snap();
+            errorMessage.text = message;
+
+            float width = errorMessage.rectTransform.rect.width;
+            float startHeight = errorSpace.preferredHeight;
+            float endHeight = errorMessage.GetPreferredValues(width, Mathf.Infinity).y;
+
+            void Apply(float t)
             {
-                return true;
+                errorSpace.preferredHeight = Mathf.Lerp(startHeight, endHeight, t);
+                errorMessage.alpha = Mathf.InverseLerp(0.5f, 1f, t);
             }
-            errorMessage.enabled = true;
-            return false;
+
+            errorTransition.Play(ErrorSeconds, Apply, () => Apply(1f));
+        }
+
+        // Keeps the space, so the form does not close up and open again if the retry fails too.
+        private void FadeOutError()
+        {
+            errorTransition.Snap();
+            float startAlpha = errorMessage.alpha;
+
+            void Apply(float t)
+            {
+                errorMessage.alpha = startAlpha * (1f - t);
+            }
+
+            errorTransition.Play(ErrorSeconds, Apply, () => Apply(1f));
+        }
+
+        private void HideError()
+        {
+            errorTransition.Snap();
+            errorSpace.preferredHeight = 0f;
+            errorMessage.alpha = 0f;
+        }
+
+        // The answers can change while the form is sending, which must not enable Send again.
+        private void UpdateSendButton()
+        {
+            sendButton.interactable = !isSending && HasRequiredAnswers();
+        }
+
+        // Every question is mandatory except other languages, which is an open-ended field the
+        // user is allowed to leave blank.
+        private bool HasRequiredAnswers()
+        {
+            return Array.TrueForAll(requiredOptions, HasAnswer)
+                && !string.IsNullOrWhiteSpace(motherTongueOptions.text);
+        }
+
+        // Asks the toggles, because a ToggleGroup does not know them while the form is hidden.
+        private static bool HasAnswer(ToggleGroup options)
+        {
+            return Array.Exists(
+                options.GetComponentsInChildren<Toggle>(true),
+                toggle => toggle.isOn
+            );
         }
     }
 }
