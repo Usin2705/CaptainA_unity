@@ -7149,7 +7149,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Numbers and Numerals
+  m_text: Speaking number
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: b6f07e34f1c60fa4ea104c2f4a6899ed, type: 2}
   m_sharedMaterial: {fileID: -6292149163119025365, guid: b6f07e34f1c60fa4ea104c2f4a6899ed, type: 2}
@@ -36356,11 +36356,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2328756820135515233, guid: 483f279e12aafbb989f890147ccfc6ff, type: 3}
       propertyPath: m_text
-      value: Read and Pronounce
+      value: Pronunciation Practice
       objectReference: {fileID: 0}
     - target: {fileID: 2328756820135515233, guid: 483f279e12aafbb989f890147ccfc6ff, type: 3}
       propertyPath: originalText
-      value: Read and Pronounce
+      value: Pronunciation Practice
       objectReference: {fileID: 0}
     - target: {fileID: 3630434998116914692, guid: 483f279e12aafbb989f890147ccfc6ff, type: 3}
       propertyPath: m_Name
@@ -38395,11 +38395,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2328756820135515233, guid: 483f279e12aafbb989f890147ccfc6ff, type: 3}
       propertyPath: m_text
-      value: Numbers and Numerals
+      value: Speaking number
       objectReference: {fileID: 0}
     - target: {fileID: 2328756820135515233, guid: 483f279e12aafbb989f890147ccfc6ff, type: 3}
       propertyPath: originalText
-      value: Numbers and Numerals
+      value: Speaking number
       objectReference: {fileID: 0}
     - target: {fileID: 3630434998116914692, guid: 483f279e12aafbb989f890147ccfc6ff, type: 3}
       propertyPath: m_Name

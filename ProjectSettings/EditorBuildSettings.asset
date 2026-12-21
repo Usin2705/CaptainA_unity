@@ -5,9 +5,12 @@ EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
   m_Scenes:
-  - enabled: 1
+  - enabled: 0
     path: Assets/Scenes/MainScene.unity
     guid: 2cda990e2423bbf4892e6590ba056729
+  - enabled: 1
+    path: Assets/Scenes/AppScene.unity
+    guid: 50122cb37e9a55a4d8c2c86b3f76dba6
   m_configObjects:
     com.unity.addressableassets: {fileID: 11400000, guid: 9bfc79c59ead7843ba154ec8cccd6b9c, type: 2}
     com.unity.dt.app-ui: {fileID: 11400000, guid: 1b1c20d82303e4b5781c3ef50ac1449f, type: 2}
