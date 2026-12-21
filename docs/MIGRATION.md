@@ -5,7 +5,7 @@ deleted after [cutover](#cutover).
 
 > **Status: ready for final checks.** Stages 1 to 5 have passed in Unity, with server paths
 > tested against the fake server only. `MainScene` and the original scripts have only had their
-> namespaces and folders changed, and otherwise stay untouched until cutover.
+> namespaces, imports and folders changed, and otherwise stay untouched until cutover.
 
 | Stage                                          | Code                 | Scene work | Play mode check                 |
 | ---------------------------------------------- | -------------------- | ---------- | ------------------------------- |
@@ -42,11 +42,11 @@ These apply on top of the [Coding Standards](CODING_STANDARDS.md), until cutover
   new script cannot pick up an old class such as `NetworkManager` by accident. Do not import
   `SaySuomi.Legacy` in a new script, because the names it shares with `SaySuomi.Managers` would
   become ambiguous.
-- **Old classes that stay global:** the classes both UIs use, such as `SaveData`, `TextUtils` and
-  `Secret`, have no namespace. Giving them one would mean changing the old scripts, so it waits until
-  those are deleted.
+- **Shared classes:** the classes both UIs use, such as `SaveData`, `TextUtils` and `Secret`, are in
+  `SaySuomi.Utils`, and `CardQueueManager` is in `SaySuomi.Managers`. The old scripts that use them import
+  those namespaces, which is the only change made to them.
 - **Two copies of `Const`:** the new scripts use `SaySuomi.Utils.Const`, and the old ones use
-  `SaySuomi.Legacy.Const`. The global classes above use the new one, so a change to a value that they
+  `SaySuomi.Legacy.Const`. The shared classes above use the new one, so a change to a value that they
   read reaches both UIs.
 - **User behaviour events:** these scripts are in `SaySuomi.UserBehaviour`, and their JSON writer is
   in `SaySuomi.Utils`, not `SaySuomi.Legacy`, because the new screens will use them.
@@ -257,10 +257,8 @@ This happens only on explicit go-ahead:
 3. Delete `MainScene`, `Assets/Scripts/Legacy/` and `Assets/Prefabs/Legacy/`. The new UI uses nothing
    in them. Delete `Assets/Resources/ScriptableObjects/Words/` too, because its assets need `SOword`
    and no script loads them. Remove
-   `Const.FLASH_CARD_DICT` at the same time, because only the old copy of `Const` needs it. Then give
-   the classes that are still global a namespace.
-4. Remove what the other documents say about the old UI: the `Legacy` row and the note on classes
-   without a namespace in [Coding Standards](CODING_STANDARDS.md#namespaces), and the mentions of
+   `Const.FLASH_CARD_DICT` at the same time, because only the old copy of `Const` needs it.
+4. Remove what the other documents say about the old UI: the `Legacy` row in [Coding Standards](CODING_STANDARDS.md#namespaces), and the mentions of
    `MainScene` and `Assets/Prefabs/Legacy` in [Wiring](WIRING.md#shared-prefabs).
 5. Open a GitHub issue for each [known gap](#known-gaps-carried-over) that still applies, then delete
    this file and its link in the main README.

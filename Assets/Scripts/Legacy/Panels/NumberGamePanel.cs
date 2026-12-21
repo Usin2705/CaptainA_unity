@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.IO;
 using SaySuomi.CoreTypes;
+using SaySuomi.Utils;
 using UnityEngine;
 using UnityEngine.Diagnostics;
 using UnityEngine.Networking;

@@ -1,5 +1,6 @@
 using System.Linq;
 using SaySuomi.UserBehaviour;
+using SaySuomi.Utils;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Analytics;

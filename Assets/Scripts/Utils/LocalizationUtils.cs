@@ -2,58 +2,61 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.Localization;
 
-/// <summary>
-/// Helper class for localizing UI text components.
-/// </summary>
-public class LocalizedTextHelper
+namespace SaySuomi.Utils
 {
-    private LocalizedString currentString;
-    public TextMeshProUGUI textComponent;
-
-    public LocalizedTextHelper(TextMeshProUGUI targetString)
+    /// <summary>
+    /// Helper class for localizing UI text components.
+    /// </summary>
+    public class LocalizedTextHelper
     {
-        textComponent = targetString;
-    }
+        private LocalizedString currentString;
+        public TextMeshProUGUI textComponent;
 
-    public void SetText(LocalizedString newString)
-    {
-        // Remove listener from previous run
-        if (currentString != null)
+        public LocalizedTextHelper(TextMeshProUGUI targetString)
         {
-            currentString.StringChanged -= UpdateText;
+            textComponent = targetString;
         }
 
-        currentString = newString;
-
-        if (currentString != null)
+        public void SetText(LocalizedString newString)
         {
-            currentString.StringChanged += UpdateText;
-            currentString.RefreshString();
+            // Remove listener from previous run
+            if (currentString != null)
+            {
+                currentString.StringChanged -= UpdateText;
+            }
+
+            currentString = newString;
+
+            if (currentString != null)
+            {
+                currentString.StringChanged += UpdateText;
+                currentString.RefreshString();
+            }
         }
-    }
 
-    /// <summary>Shows text that is not in a table, and that a language change leaves as it is.</summary>
-    public void SetPlainText(string text)
-    {
-        ClearText();
-        UpdateText(text);
-    }
-
-    private void UpdateText(string localizedText)
-    {
-        if (textComponent != null)
+        /// <summary>Shows text that is not in a table, and that a language change leaves as it is.</summary>
+        public void SetPlainText(string text)
         {
-            textComponent.text = localizedText;
+            ClearText();
+            UpdateText(text);
         }
-    }
 
-    /// <summary>Stops following language changes. The label keeps what it shows.</summary>
-    public void ClearText()
-    {
-        if (currentString != null)
+        private void UpdateText(string localizedText)
         {
-            currentString.StringChanged -= UpdateText;
-            currentString = null;
+            if (textComponent != null)
+            {
+                textComponent.text = localizedText;
+            }
+        }
+
+        /// <summary>Stops following language changes. The label keeps what it shows.</summary>
+        public void ClearText()
+        {
+            if (currentString != null)
+            {
+                currentString.StringChanged -= UpdateText;
+                currentString = null;
+            }
         }
     }
 }

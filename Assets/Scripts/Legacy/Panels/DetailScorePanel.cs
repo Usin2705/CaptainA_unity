@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using SaySuomi.CoreTypes;
+using SaySuomi.Utils;
 using UnityEngine;
 using UnityEngine.UI;
 

@@ -2,6 +2,7 @@ using System.Linq;
 using System.Runtime.Serialization.Formatters;
 using SaySuomi.CoreTypes;
 using SaySuomi.UserBehaviour;
+using SaySuomi.Utils;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Localization;

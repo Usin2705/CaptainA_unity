@@ -46,188 +46,191 @@ using System.Text;
 using SaySuomi.Diagnostics;
 using UnityEngine;
 
-// TODO: probably some memory leaks start to show up here
-// Need some investigation
-
-public static class SavWav
+namespace SaySuomi.Utils
 {
-    private const uint HeaderSize = 44;
-    private const float RescaleFactor = 32767; //to convert float to Int16
+    // TODO: probably some memory leaks start to show up here
+    // Need some investigation
 
-    public static void Save(string filename, AudioClip clip, bool trim = false)
+    public static class SavWav
     {
-        if (!filename.ToLower().EndsWith(".wav"))
+        private const uint HeaderSize = 44;
+        private const float RescaleFactor = 32767; //to convert float to Int16
+
+        public static void Save(string filename, AudioClip clip, bool trim = false)
         {
-            filename += ".wav";
-        }
-
-        var filepath = Path.Combine(Application.persistentDataPath, filename);
-
-        // Make sure directory exists if user is saving to sub dir.
-        Directory.CreateDirectory(Path.GetDirectoryName(filepath));
-
-        using (var fileStream = new FileStream(filepath, FileMode.Create))
-        using (var writer = new BinaryWriter(fileStream))
-        {
-            var wav = GetWav(clip, out var length, trim);
-            writer.Write(wav, 0, (int)length);
-            Log.Info(nameof(SavWav), $"Wav save file path: {filepath}");
-        }
-    }
-
-    /// <summary>False when trimming would leave nothing, because every sample is silent.</summary>
-    public static bool HasSound(AudioClip clip)
-    {
-        var samples = new float[clip.samples * clip.channels];
-        clip.GetData(samples, 0);
-
-        return Array.Exists(samples, sample => (short)(sample * RescaleFactor) != 0);
-    }
-
-    public static byte[] GetWav(AudioClip clip, out uint length, bool trim = false)
-    {
-        var data = ConvertAndWrite(clip, out length, out var samples, trim);
-
-        WriteHeader(data, clip, length, samples);
-
-        return data;
-    }
-
-    private static byte[] ConvertAndWrite(
-        AudioClip clip,
-        out uint length,
-        out uint samplesAfterTrimming,
-        bool trim
-    )
-    {
-        var samples = new float[clip.samples * clip.channels];
-
-        clip.GetData(samples, 0);
-
-        var sampleCount = samples.Length;
-
-        var start = 0;
-        var end = sampleCount - 1;
-
-        if (trim)
-        {
-            // Walk in from both ends to the first sample that is not silent.
-            //
-            // These start at -1 rather than at the buffer bounds on purpose. Written the
-            // obvious way - seeding `start`/`end` with 0 and sampleCount-1 and letting the
-            // loops narrow them - a clip in which EVERY sample is silent never breaks out
-            // of either loop, so both keep their seed values and the "trimmed" range is
-            // the whole buffer. Trimming then does the exact opposite of its job in the
-            // one case it exists for: a recording that captured nothing is written at full
-            // length, and 30 seconds of digital silence gets replayed and uploaded as
-            // though it were an answer.
-            var firstAudible = -1;
-            var lastAudible = -1;
-
-            for (var i = 0; i < sampleCount; i++)
+            if (!filename.ToLower().EndsWith(".wav"))
             {
-                if ((short)(samples[i] * RescaleFactor) == 0)
-                    continue;
-
-                firstAudible = i;
-                break;
+                filename += ".wav";
             }
 
-            for (var i = sampleCount - 1; i >= 0; i--)
-            {
-                if ((short)(samples[i] * RescaleFactor) == 0)
-                    continue;
+            var filepath = Path.Combine(Application.persistentDataPath, filename);
 
-                lastAudible = i;
-                break;
-            }
+            // Make sure directory exists if user is saving to sub dir.
+            Directory.CreateDirectory(Path.GetDirectoryName(filepath));
 
-            if (firstAudible < 0)
+            using (var fileStream = new FileStream(filepath, FileMode.Create))
+            using (var writer = new BinaryWriter(fileStream))
             {
-                // Nothing audible anywhere. An empty range, so the copy loop below writes
-                // no samples and the result is a valid header-only WAV - honestly empty,
-                // rather than a large file that merely sounds empty.
-                start = 0;
-                end = -1;
-            }
-            else
-            {
-                start = firstAudible;
-                end = lastAudible;
+                var wav = GetWav(clip, out var length, trim);
+                writer.Write(wav, 0, (int)length);
+                Log.Info(nameof(SavWav), $"Wav save file path: {filepath}");
             }
         }
 
-        var buffer = new byte[(sampleCount * 2) + HeaderSize];
-
-        var p = HeaderSize;
-        for (var i = start; i <= end; i++)
+        /// <summary>False when trimming would leave nothing, because every sample is silent.</summary>
+        public static bool HasSound(AudioClip clip)
         {
-            var value = (short)(samples[i] * RescaleFactor);
-            buffer[p++] = (byte)(value >> 0);
-            buffer[p++] = (byte)(value >> 8);
+            var samples = new float[clip.samples * clip.channels];
+            clip.GetData(samples, 0);
+
+            return Array.Exists(samples, sample => (short)(sample * RescaleFactor) != 0);
         }
 
-        length = p;
-        samplesAfterTrimming = (uint)(end - start + 1);
-        return buffer;
-    }
-
-    private static void AddDataToBuffer(byte[] buffer, ref uint offset, byte[] addBytes)
-    {
-        foreach (var b in addBytes)
+        public static byte[] GetWav(AudioClip clip, out uint length, bool trim = false)
         {
-            buffer[offset++] = b;
+            var data = ConvertAndWrite(clip, out length, out var samples, trim);
+
+            WriteHeader(data, clip, length, samples);
+
+            return data;
         }
-    }
 
-    private static void WriteHeader(byte[] stream, AudioClip clip, uint length, uint samples)
-    {
-        var hz = (uint)clip.frequency;
-        var channels = (ushort)clip.channels;
+        private static byte[] ConvertAndWrite(
+            AudioClip clip,
+            out uint length,
+            out uint samplesAfterTrimming,
+            bool trim
+        )
+        {
+            var samples = new float[clip.samples * clip.channels];
 
-        var offset = 0u;
+            clip.GetData(samples, 0);
 
-        var riff = Encoding.UTF8.GetBytes("RIFF");
-        AddDataToBuffer(stream, ref offset, riff);
+            var sampleCount = samples.Length;
 
-        var chunkSize = BitConverter.GetBytes(length - 8);
-        AddDataToBuffer(stream, ref offset, chunkSize);
+            var start = 0;
+            var end = sampleCount - 1;
 
-        var wave = Encoding.UTF8.GetBytes("WAVE");
-        AddDataToBuffer(stream, ref offset, wave);
+            if (trim)
+            {
+                // Walk in from both ends to the first sample that is not silent.
+                //
+                // These start at -1 rather than at the buffer bounds on purpose. Written the
+                // obvious way - seeding `start`/`end` with 0 and sampleCount-1 and letting the
+                // loops narrow them - a clip in which EVERY sample is silent never breaks out
+                // of either loop, so both keep their seed values and the "trimmed" range is
+                // the whole buffer. Trimming then does the exact opposite of its job in the
+                // one case it exists for: a recording that captured nothing is written at full
+                // length, and 30 seconds of digital silence gets replayed and uploaded as
+                // though it were an answer.
+                var firstAudible = -1;
+                var lastAudible = -1;
 
-        var fmt = Encoding.UTF8.GetBytes("fmt ");
-        AddDataToBuffer(stream, ref offset, fmt);
+                for (var i = 0; i < sampleCount; i++)
+                {
+                    if ((short)(samples[i] * RescaleFactor) == 0)
+                        continue;
 
-        var subChunk1 = BitConverter.GetBytes(16u);
-        AddDataToBuffer(stream, ref offset, subChunk1);
+                    firstAudible = i;
+                    break;
+                }
 
-        //const ushort two = 2;
-        const ushort one = 1;
+                for (var i = sampleCount - 1; i >= 0; i--)
+                {
+                    if ((short)(samples[i] * RescaleFactor) == 0)
+                        continue;
 
-        var audioFormat = BitConverter.GetBytes(one);
-        AddDataToBuffer(stream, ref offset, audioFormat);
+                    lastAudible = i;
+                    break;
+                }
 
-        var numChannels = BitConverter.GetBytes(channels);
-        AddDataToBuffer(stream, ref offset, numChannels);
+                if (firstAudible < 0)
+                {
+                    // Nothing audible anywhere. An empty range, so the copy loop below writes
+                    // no samples and the result is a valid header-only WAV - honestly empty,
+                    // rather than a large file that merely sounds empty.
+                    start = 0;
+                    end = -1;
+                }
+                else
+                {
+                    start = firstAudible;
+                    end = lastAudible;
+                }
+            }
 
-        var sampleRate = BitConverter.GetBytes(hz);
-        AddDataToBuffer(stream, ref offset, sampleRate);
+            var buffer = new byte[(sampleCount * 2) + HeaderSize];
 
-        var byteRate = BitConverter.GetBytes(hz * channels * 2); // sampleRate * bytesPerSample*number of channels, here 44100*2*2
-        AddDataToBuffer(stream, ref offset, byteRate);
+            var p = HeaderSize;
+            for (var i = start; i <= end; i++)
+            {
+                var value = (short)(samples[i] * RescaleFactor);
+                buffer[p++] = (byte)(value >> 0);
+                buffer[p++] = (byte)(value >> 8);
+            }
 
-        var blockAlign = (ushort)(channels * 2);
-        AddDataToBuffer(stream, ref offset, BitConverter.GetBytes(blockAlign));
+            length = p;
+            samplesAfterTrimming = (uint)(end - start + 1);
+            return buffer;
+        }
 
-        ushort bps = 16;
-        var bitsPerSample = BitConverter.GetBytes(bps);
-        AddDataToBuffer(stream, ref offset, bitsPerSample);
+        private static void AddDataToBuffer(byte[] buffer, ref uint offset, byte[] addBytes)
+        {
+            foreach (var b in addBytes)
+            {
+                buffer[offset++] = b;
+            }
+        }
 
-        var dataString = Encoding.UTF8.GetBytes("data");
-        AddDataToBuffer(stream, ref offset, dataString);
+        private static void WriteHeader(byte[] stream, AudioClip clip, uint length, uint samples)
+        {
+            var hz = (uint)clip.frequency;
+            var channels = (ushort)clip.channels;
 
-        var subChunk2 = BitConverter.GetBytes(samples * 2);
-        AddDataToBuffer(stream, ref offset, subChunk2);
+            var offset = 0u;
+
+            var riff = Encoding.UTF8.GetBytes("RIFF");
+            AddDataToBuffer(stream, ref offset, riff);
+
+            var chunkSize = BitConverter.GetBytes(length - 8);
+            AddDataToBuffer(stream, ref offset, chunkSize);
+
+            var wave = Encoding.UTF8.GetBytes("WAVE");
+            AddDataToBuffer(stream, ref offset, wave);
+
+            var fmt = Encoding.UTF8.GetBytes("fmt ");
+            AddDataToBuffer(stream, ref offset, fmt);
+
+            var subChunk1 = BitConverter.GetBytes(16u);
+            AddDataToBuffer(stream, ref offset, subChunk1);
+
+            //const ushort two = 2;
+            const ushort one = 1;
+
+            var audioFormat = BitConverter.GetBytes(one);
+            AddDataToBuffer(stream, ref offset, audioFormat);
+
+            var numChannels = BitConverter.GetBytes(channels);
+            AddDataToBuffer(stream, ref offset, numChannels);
+
+            var sampleRate = BitConverter.GetBytes(hz);
+            AddDataToBuffer(stream, ref offset, sampleRate);
+
+            var byteRate = BitConverter.GetBytes(hz * channels * 2); // sampleRate * bytesPerSample*number of channels, here 44100*2*2
+            AddDataToBuffer(stream, ref offset, byteRate);
+
+            var blockAlign = (ushort)(channels * 2);
+            AddDataToBuffer(stream, ref offset, BitConverter.GetBytes(blockAlign));
+
+            ushort bps = 16;
+            var bitsPerSample = BitConverter.GetBytes(bps);
+            AddDataToBuffer(stream, ref offset, bitsPerSample);
+
+            var dataString = Encoding.UTF8.GetBytes("data");
+            AddDataToBuffer(stream, ref offset, dataString);
+
+            var subChunk2 = BitConverter.GetBytes(samples * 2);
+            AddDataToBuffer(stream, ref offset, subChunk2);
+        }
     }
 }
